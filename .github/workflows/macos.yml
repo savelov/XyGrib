@@ -82,10 +82,25 @@ jobs:
           cmake -S ci/ssltest -B ssltest-build -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_PREFIX_PATH="$(brew --prefix qt@5)"
           cmake --build ssltest-build
-          DYLD_PRINT_LIBRARIES=1 DYLD_FRAMEWORK_PATH=$PWD/dist/XyGrib.app/Contents/Frameworks \
-            ssltest-build/ssltest 2> dyld.log
-          grep -E "QtNetwork|ssl|crypto" dyld.log || true
-          grep -q "XyGrib.app/Contents/Frameworks/QtNetwork" dyld.log \
+          # Run it from inside a copy of the app, linked to the bundled Qt,
+          # so that @executable_path/../Frameworks resolves as for XyGrib
+          CHECK=$RUNNER_TEMP/check.app
+          rm -rf "$CHECK"; cp -R dist/XyGrib.app "$CHECK"
+          cp ssltest-build/ssltest "$CHECK/Contents/MacOS/"
+          for q in $(otool -L ssltest-build/ssltest | awk '/Qt[A-Za-z]*\.framework/ {print $1}'); do
+            fw=${q#*/lib/}; fw=${fw#@rpath/}
+            install_name_tool -change "$q" "@executable_path/../Frameworks/$fw" "$CHECK/Contents/MacOS/ssltest"
+          done
+          codesign --force --sign - "$CHECK/Contents/MacOS/ssltest"
+          otool -L "$CHECK/Contents/MacOS/ssltest" | sed 1d
+          set +e
+          DYLD_PRINT_LIBRARIES=1 "$CHECK/Contents/MacOS/ssltest" 2> dyld.log
+          rc=$?
+          set -e
+          grep -vE "^dyld\[[0-9]+\]: <" dyld.log | tail -20 || true
+          grep -E "QtNetwork" dyld.log || true
+          [ $rc -eq 0 ] || { echo "HTTPS check failed (exit code $rc)"; exit 1; }
+          grep -q "check.app/Contents/Frameworks/QtNetwork" dyld.log \
             || { echo "the check did not use the bundled Qt"; exit 1; }
 
       # One file: GitHub's artifact zip would break the symlinks and the
