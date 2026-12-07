@@ -4211,6 +4211,10 @@ Point outside GRIB area.</source>
         <source>J/kg</source>
         <translation type="vanished">Дж/Кг</translation>
     </message>
+    <message>
+        <source>Precipitation type</source>
+        <translation>Тип осадков</translation>
+    </message>
 </context>
 <context>
     <name>MeteotableOptionsDialog</name>
@@ -4268,6 +4272,10 @@ Point outside GRIB area.</source>
         <location filename="../../src/GUI/MeteotableOptionsDialog.ui" line="216"/>
         <source>Available data</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Precipitation type</source>
+        <translation>Тип осадков</translation>
     </message>
 </context>
 <context>
