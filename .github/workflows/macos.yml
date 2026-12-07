@@ -1,8 +1,8 @@
 name: macos
 
 # XyGrib.app in a .dmg for Apple silicon Macs, built with Homebrew's Qt 5.
-# Homebrew bottles target the runner's macOS, so the app needs macOS 15 or
-# later (GitHub retired the macos-14 image). Intel Macs: Homebrew has qt@5
+# Homebrew bottles target the runner's macOS, so the app needs macOS 26
+# (Tahoe) or later. Intel Macs: Homebrew has qt@5
 # bottles only for macOS 14 on Intel, and GitHub has no Intel macOS 14 runner.
 #
 # Homebrew disables qt@5 on 2027-05-19 (Qt 5 is out of support): after that
@@ -21,12 +21,7 @@ concurrency:
 
 jobs:
   app:
-    # TEMPORARY: two images while macos-15 runners are scarce
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15, macos-26]
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-26
 
     steps:
       - uses: actions/checkout@v4
@@ -94,7 +89,7 @@ jobs:
       # signature of a bare .app.
       - uses: actions/upload-artifact@v4
         with:
-          name: XyGrib-macos-arm64-${{ matrix.runner }}
+          name: XyGrib-macos-arm64
           path: dist/*.dmg
           if-no-files-found: error
           retention-days: 7
