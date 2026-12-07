@@ -66,6 +66,9 @@ class GriddedRecord : public DataRecordAbstract
 		*/ 
 		virtual data_t getValueOnRegularGrid ( 
 								int i, int j ) const = 0;
+		// classes (precipitation type): the class weighing most among the
+		// 4 grid points around (smooth boundaries, no blending)
+		virtual data_t  getClassValueUsingRegularGrid (double px, double py) const;
 		virtual data_t  getInterpolatedValueUsingRegularGrid (
 								double px, double py,
 								bool interpolateValues) const;

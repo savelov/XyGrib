@@ -31,6 +31,81 @@ GriddedRecord::GriddedRecord ()
 //=====================================================================
 // Interpolation using a regular rectangular grid
 //=====================================================================
+// Value of a field of classes (precipitation type) at a point: the class
+// with the largest weight among the 4 grid points around it, weighted as the
+// smooth interpolation weights. Inside an area of one class it is that
+// class; between classes the boundary follows a smooth curve instead of the
+// grid cells' edges, and no class is ever blended with another.
+data_t  GriddedRecord::getClassValueUsingRegularGrid (double lon, double lat) const
+{
+    double pi, pj;     // coord. in grid unit
+    // 00 10      point is in a square
+    // 01 11
+    int i0, j0, i1, j1;
+    bool zero = false;
+
+    if (!isOk() || getDeltaX()==0 || getDeltaY()==0) {
+        return GRIB_NOTDEF;
+    }
+    if (!isYInMap(lat)) {
+		return GRIB_NOTDEF;
+    } 
+    if (!isXInMap(lon)) {
+		if (! entireWorldInLongitude) {
+			lon += 360.0;               // tour du monde à droite ?
+			if (!isXInMap(lon)) {
+				lon -= 2*360.0;              // tour du monde à gauche ?
+				if (!isXInMap(lon)) {
+					return GRIB_NOTDEF;
+				}
+			}
+		}
+		else {
+			while (lon< 0)
+				lon += 360;
+			if (lon > xmax) {
+			    zero = true;
+			}
+		}
+    }
+    else if (lon < xmin) {
+        lon += 360.;
+    }
+
+    lonLat2XY(lon, lat, &pi, &pj);
+    i0 = (int) floor(pi);  // point 00
+	i1 = zero?0:i0+1;
+	// global grid: the neighbour of the last column is the first one (seam at 360 deg)
+	if (entireWorldInLongitude && i1 >= getNi()) {
+		i1 -= getNi();
+	}
+	
+    j0 = (int) floor(pj);
+	j1 = j0+1;
+
+    double dx = pi-i0;
+    double dy = pj-j0;
+    dx = (3.0 - 2.0*dx)*dx*dx;   // as the pseudo hermite interpolation
+    dy = (3.0 - 2.0*dy)*dy*dy;
+    const double v[4] = { getValueOnRegularGrid (i0,j0), getValueOnRegularGrid (i1,j0),
+                          getValueOnRegularGrid (i0,j1), getValueOnRegularGrid (i1,j1) };
+    const double w[4] = { (1-dx)*(1-dy), dx*(1-dy), (1-dx)*dy, dx*dy };
+    double best = GRIB_NOTDEF, bestW = -1;
+    for (int a=0; a<4; a++) {
+        if (!GribDataIsDef(v[a]))
+            continue;
+        double sum = 0;
+        for (int b=0; b<4; b++)
+            if (GribDataIsDef(v[b]) && v[b] == v[a])
+                sum += w[b];
+        if (sum > bestW) {
+            bestW = sum;
+            best = v[a];
+        }
+    }
+    return best;
+}
+//--------------------------------------------------------------------------
 data_t  GriddedRecord::getInterpolatedValueUsingRegularGrid (
 				double lon, double lat,
 				bool interpolateValues) const
