@@ -18,6 +18,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <cstdlib>
 #include "DataColors.h"
+#include "PrecipType.h"
+#include <cmath>
 
 //--------------------------------------------------------------------
 DataColors::DataColors ()
@@ -43,6 +45,17 @@ DataColors::DataColors ()
     colors_HumidRel.readFile (Util::pathColors()+"colors_humidrel_pc.txt", 1, 0);
 	colors_DeltaTemp.readFile (Util::pathColors()+"colors_deltatemp_celcius.txt", 1, 0);
 	colors_Binary.readFile (Util::pathColors()+"colors_binary.txt", 1, 0);
+	// precipitation type: one flat band per class code, up to code+0.5 (the
+	// bands must touch: the band of a code starts where the previous ends)
+	{
+		double lo = PrecipType::codes().front() - 0.5;
+		for (int code : PrecipType::codes()) {
+			QRgb c = PrecipType::color (code);
+			colors_PrecipType.addColor (new ColorElement (lo, code+0.5,
+					qRed(c),qGreen(c),qBlue(c), qRed(c),qGreen(c),qBlue(c), qAlpha(c)));
+			lo = code + 0.5;
+		}
+	}
 	colors_WaveHeight.readFile (Util::pathColors()+"colors_waveheight_m.txt", 1, 0);
 	colors_WhiteCap.readFile (Util::pathColors()+"colors_whitecap_prb.txt", 1, 0);
 	colors_ThetaE.readFile (Util::pathColors()+"colors_thetae_celcius.txt", 1, 273.15);
@@ -114,6 +127,11 @@ QRgb  DataColors::getReflectColor (double v, bool smooth) {
 //--------------------------------------------------------------------------
 QRgb  DataColors::getHumidColor (double v, bool smooth) {
 	return colors_HumidRel.getColor (v, smooth);
+}
+//--------------------------------------------------------------------------
+QRgb  DataColors::getPrecipTypeColor (double v, bool /*smooth*/) {
+	// classes, never blended
+	return PrecipType::color ((int) lround (v));
 }
 //--------------------------------------------------------------------------
 QRgb  DataColors::getBinaryColor (double v, bool smooth) {
@@ -224,6 +242,7 @@ auto DataColors::getFunctionColor(const DataCode &dtc) -> QRgb (DataColors::*)(d
 		case GRB_SNOW_DEPTH :    return &DataColors::getSnowDepthColor;
 		case GRB_SNOW_CATEG :    return &DataColors::getBinaryColor;
 		case GRB_FRZRAIN_CATEG : return &DataColors::getBinaryColor;
+		case GRB_PRV_PRECIP_TYPE : return &DataColors::getPrecipTypeColor;
 		case GRB_CAPE :          return &DataColors::getCAPEColor;
 		case GRB_CIN :           return &DataColors::getCINColor;
         case GRB_COMP_REFL :     return &DataColors::getReflectColor;
@@ -295,6 +314,8 @@ ColorScale *DataColors::getColorScale (const DataCode &dtc)
 			return &colors_Binary;
 		case GRB_FRZRAIN_CATEG :
 			return &colors_Binary;
+		case GRB_PRV_PRECIP_TYPE :
+			return &colors_PrecipType;
 		case GRB_CAPE :
 			return &colors_CAPE;
         case GRB_CIN :

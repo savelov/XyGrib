@@ -351,6 +351,8 @@ QString Util::getDataUnit (const DataCode &dtc)
 		case GRB_FRZRAIN_CATEG: 
 		case GRB_SNOW_CATEG   : 
 			return "0/1";
+		case GRB_PRV_PRECIP_TYPE :
+			return tr("type");
 		case GRB_WTMP         :
 		case GRB_TEMP         : 
 		case GRB_TEMP_POT     : 

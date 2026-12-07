@@ -89,6 +89,7 @@ DialogLoadGRIB::DialogLoadGRIB (QNetworkAccessManager *netManager, QWidget *pare
 //    tempMax = true;
     snowDepth = true;
     snowCateg = true;
+    precipType = true;
     CAPEsfc = true;
     CINsfc = true;
     reflectivity = true;
@@ -131,6 +132,7 @@ DialogLoadGRIB::DialogLoadGRIB (QNetworkAccessManager *netManager, QWidget *pare
 //    connect(chkTempMin, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
 //    connect(chkTempMax, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
     connect(chkSnowCateg, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
+    connect(chkPrecipType, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
     connect(chkFrzRainCateg, SIGNAL(stateChanged(int)), this, SLOT(slotParameterUpdated()));
     connect(chkSnowDepth, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
     connect(chkCAPEsfc, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
@@ -357,6 +359,8 @@ void DialogLoadGRIB::saveParametersSettings ()
 	h.insert("downloadSnowDepth", snowDepth);
 	h.insert("downloadSnowCateg", snowCateg);
 	h.insert("downloadFrzRainCateg", frzRainCateg);
+	if (chkPrecipType->isEnabled())      // keep the choice across other models
+		h.insert("downloadPrecipType", precipType);
 	h.insert("downloadCAPEsfc", CAPEsfc);
     h.insert("downloadCINsfc", CINsfc);
     h.insert("downloadReflectivity", reflectivity);
@@ -451,6 +455,7 @@ void DialogLoadGRIB::updateParameters ()
     snowDepth   = chkSnowDepth->isChecked();
     snowCateg   = chkSnowCateg->isChecked();
     frzRainCateg = chkFrzRainCateg->isChecked();
+    precipType   = chkPrecipType->isChecked() && chkPrecipType->isEnabled();
     CAPEsfc      = chkCAPEsfc->isChecked();
     CINsfc      = chkCINsfc->isChecked();
     reflectivity      = chkReflectivity->isChecked();
@@ -674,10 +679,9 @@ void DialogLoadGRIB::slotAtmModelSettings()
     {
         // Straight from ECMWF open data (EcmwfProvider): IFS at 0.25 or
         // 0.1 deg, every 3 h to +144 h then every 6 h to +360 h, runs every
-        // 6 hours (06 and 18 UTC to +144 h), all pressure levels. Snow depth,
-        // the snow category and the 0 deg C isotherm are computed from other
-        // fields (GribReader::computeMissingData). No freezing rain: IFS has
-        // no such field.
+        // 6 hours (06 and 18 UTC to +144 h), all pressure levels. Snow depth
+        // and the 0 deg C isotherm are computed from other fields
+        // (GribReader::computeMissingData); precipitation type from ptype.
         if (!Util::getSetting("useLegacyProxyServer", false).toBool())
         {
             cbResolution->clear();
@@ -705,12 +709,12 @@ void DialogLoadGRIB::slotAtmModelSettings()
 
             for (QCheckBox *c : { chkWind, chkGUSTsfc, chkPressure, chkTemp, chkCAPEsfc,
                                   chkCloud, chkHumid, chkRain, chkIsotherm0, chkSnowDepth,
-                                  chkSnowCateg,
                                   chkAltitude200, chkAltitude300, chkAltitude400, chkAltitude500,
                                   chkAltitude600, chkAltitude700, chkAltitude850, chkAltitude925,
                                   chkAltitude_All, chkAltitude_SkewT })
                 c->setEnabled(true);
-            for (QCheckBox *c : { chkCINsfc, chkReflectivity, chkFrzRainCateg }) {
+            // snow / freezing rain: not ECMWF fields; see the precipitation type
+            for (QCheckBox *c : { chkCINsfc, chkReflectivity, chkFrzRainCateg, chkSnowCateg }) {
                 c->setEnabled(false);
                 c->setChecked(false);
             }
@@ -1166,6 +1170,15 @@ void DialogLoadGRIB::slotAtmModelSettings()
         setWaveSelectors();
     }
 
+    // Precipitation type: straight from ECMWF (ptype) or DWD (ICON ww)
+    bool noProxyPT = !Util::getSetting("useLegacyProxyServer", false).toBool();
+    bool hasPT = noProxyPT && (amod == "ECMWF" || amod == "ICON-EU" || amod == "ICON");
+    chkPrecipType->setEnabled(hasPT);
+    if (hasPT)
+        chkPrecipType->setChecked(Util::getSetting("downloadPrecipType", true).toBool());
+    else
+        chkPrecipType->setChecked(false);
+
     // propagate the change
     slotParameterUpdated ();
 
@@ -1506,6 +1519,7 @@ void DialogLoadGRIB::slotParameterUpdated ()
         qint64 steps = DwdComboProvider::commonHours(waveModel, days, interval).size();
         // ICON-EU fields beyond the surface set: CAPE, CIN, pressure levels
         int extraFields = (CAPEsfc ? 1 : 0) + (CINsfc ? 1 : 0) + (isotherm0 ? 1 : 0)
+                          + (precipType ? 1 : 0)
                           + nbalt * (nbskewt > 0 ? 1 : 5) + nbskewt;
         qint64 perStep = DwdIconProvider::bytesPerStep(pressure, wind, temp, humid,
                                                        rain, cloud, GUSTsfc, snowDepth,
@@ -1527,6 +1541,7 @@ void DialogLoadGRIB::slotParameterUpdated ()
         int nFields = (pressure ? 1 : 0) + (wind ? 2 : 0) + (temp ? 1 : 0) + (humid ? 1 : 0)
                     + (rain ? 1 : 0) + (cloud ? 1 : 0) + (GUSTsfc ? 1 : 0) + (snowDepth ? 1 : 0)
                     + (CAPEsfc ? 1 : 0) + (CINsfc ? 1 : 0) + (isotherm0 ? 1 : 0)
+                    + (precipType ? 1 : 0)
                     // with Skew-T, an altitude level adds only its
                     // geopotential (T, RH, U, V are in the Skew-T set)
                     + nbalt * (nbskewt > 0 ? 1 : 5) + nbskewt;
@@ -1549,7 +1564,7 @@ void DialogLoadGRIB::slotParameterUpdated ()
         p.pressure = pressure; p.wind = wind; p.temp = temp; p.humid = humid;
         p.rain = rain; p.cloud = cloud; p.GUSTsfc = GUSTsfc; p.CAPEsfc = CAPEsfc;
         p.isotherm0 = isotherm0; p.snowDepth = snowDepth;
-        p.snowCateg = snowCateg; p.frzRainCateg = frzRainCateg;
+        p.snowCateg = snowCateg; p.frzRainCateg = frzRainCateg; p.precipType = precipType;
         p.altitudeData200 = chkAltitude200->isChecked(); p.altitudeData300 = chkAltitude300->isChecked();
         p.altitudeData400 = chkAltitude400->isChecked(); p.altitudeData500 = chkAltitude500->isChecked();
         p.altitudeData600 = chkAltitude600->isChecked(); p.altitudeData700 = chkAltitude700->isChecked();
@@ -1647,7 +1662,7 @@ void DialogLoadGRIB::slotBtOK()
                     xmin, xmax, ymin, ymax,
                     resolution, interval, days, cycle,
 					wind, pressure, rain, cloud, temp, humid, isotherm0,
-                    snowDepth, snowCateg, frzRainCateg,
+                    snowDepth, snowCateg, frzRainCateg, precipType,
                     CAPEsfc, CINsfc, reflectivity,
 					chkAltitude200->isChecked(),
 					chkAltitude300->isChecked(),
@@ -1856,6 +1871,8 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
     assert(chkFrzRainCateg);
     chkSnowDepth     = new QCheckBox(tr("Snow (depth)"));
     assert(chkSnowDepth);
+    chkPrecipType    = new QCheckBox(tr("Precipitation type"));
+    assert(chkPrecipType);
     chkCAPEsfc     = new QCheckBox(tr("CAPE")+" ("+tr("surface")+")");
     assert(chkCAPEsfc);
     chkCINsfc     = new QCheckBox(tr("CIN")+" ("+tr("surface")+")");
@@ -1882,6 +1899,7 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
     chkSnowDepth->setChecked  (Util::getSetting("downloadSnowDepth", true).toBool());
     chkSnowCateg->setChecked  (Util::getSetting("downloadSnowCateg", true).toBool());
     chkFrzRainCateg->setChecked  (Util::getSetting("downloadFrzRainCateg", true).toBool());
+    chkPrecipType->setChecked  (Util::getSetting("downloadPrecipType", true).toBool());
     chkCAPEsfc->setChecked  (Util::getSetting("downloadCAPEsfc", true).toBool());
     chkCINsfc->setChecked  (Util::getSetting("downloadCINsfc", true).toBool());
     chkReflectivity->setChecked  (Util::getSetting("downloadReflectivity", true).toBool());
@@ -2077,6 +2095,7 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
 		tgrid->addWidget( chkSnowCateg ,  lig++, col, Qt::AlignLeft);
 		tgrid->addWidget( chkSnowDepth ,  lig++, col, Qt::AlignLeft);
 		tgrid->addWidget( chkFrzRainCateg , lig++, col, Qt::AlignLeft);
+		tgrid->addWidget( chkPrecipType , lig++, col, Qt::AlignLeft);
     tabWidget->addTab (ftmp, tr("Surface Data"));
 	//-------------------------------------------
 	// Altitude TAB

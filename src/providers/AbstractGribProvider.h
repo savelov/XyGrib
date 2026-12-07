@@ -34,6 +34,7 @@ struct GribRequestParams {
     bool CINsfc;
     bool reflectivity;
     bool GUSTsfc;
+    bool precipType;   // precipitation type at the ground (ECMWF ptype, ICON ww)
 
     bool altitudeData200;
     bool altitudeData300;

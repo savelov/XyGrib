@@ -107,6 +107,7 @@ public:
 		QAction *acView_SnowCateg;
 		QAction *acView_SnowDepth;
 		QAction *acView_FrzRainCateg;
+		QAction *acView_PrecipType;
 		QAction *acView_CAPEsfc;
         QAction *acView_CINsfc;
         // added by david

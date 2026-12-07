@@ -429,7 +429,9 @@ void  GriddedPlotter::drawColorMapGeneric_1D (
                 lon += 360.0;    // tour complet ?
             if (rec->isPointInMap(lon, lat))
             {
-                v = rec->getInterpolatedValue (lon, lat, mustInterpolateValues);
+                // classes (precipitation type): the nearest grid value
+                v = rec->getInterpolatedValue (lon, lat,
+                        mustInterpolateValues && dtc.dataType != GRB_PRV_PRECIP_TYPE);
                 if (GribDataIsDef(v))
                 {
                     rgb = (this->*function_getColor) (v, smooth);

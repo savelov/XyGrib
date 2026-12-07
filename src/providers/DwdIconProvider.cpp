@@ -73,6 +73,7 @@ QStringList DwdIconProvider::buildParamList()
     if (requestParams.CAPEsfc) params.append("cape_ml");
     if (requestParams.CINsfc) params.append("cin_ml");
     if (requestParams.isotherm0) params.append("hzerocl");   // height of 0 deg C
+    if (requestParams.precipType) params.append("ww");       // present weather
 
     // Pressure levels ("VAR@hPa"): geopotential (as geopotential height),
     // temperature, relative humidity and wind for the altitude charts

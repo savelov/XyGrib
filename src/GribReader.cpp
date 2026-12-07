@@ -255,10 +255,10 @@ bool GribReader::checkAndStoreRecordInMap (GribRecord *rec)
 			//-----------------------------------------
 			|| (rec->getDataType()==GRB_FRZRAIN_CATEG
 					&& rec->getLevelType()==LV_GND_SURF && rec->getLevelValue()==0)
-			// ECMWF inputs of snow depth and of the snow / freezing rain
-			// categories, see computeMissingData
+			// ECMWF inputs of snow depth (computeMissingData); precipitation
+			// type (ECMWF ptype, ICON ww)
 			|| ((rec->getDataType()==GRB_PRV_SNOW_WEQ || rec->getDataType()==GRB_PRV_SNOW_DENS
-			     || rec->getDataType()==GRB_PRV_PTYPE)
+			     || rec->getDataType()==GRB_PRV_PRECIP_TYPE)
 					&& rec->getLevelType()==LV_GND_SURF && rec->getLevelValue()==0)
 			//-----------------------------------------
 			|| (rec->getDataType()==GRB_CLOUD_TOT
@@ -903,11 +903,10 @@ void GribReader::computeMissingData ()
 	}
 
 	//-----------------------------------------------------
-	// ECMWF open data: snow depth from its water equivalent and density,
-	// snow category from the precipitation type, and
+	// ECMWF open data: snow depth from its water equivalent and density, and
 	// the 0 deg C isotherm from the temperature profile
 	//-----------------------------------------------------
-	computeEcmwfSnowAndPrecipType ();
+	computeEcmwfSnowDepth ();
 	computeIsotherm0FromProfile ();
 
 	//-----------------------------------------------------
@@ -1015,13 +1014,11 @@ static bool sameGrid (const GribRecord *a, const GribRecord *b)
 	return a && b && a->getNi() == b->getNi() && a->getNj() == b->getNj();
 }
 //----------------------------------------------------------------------------
-void GribReader::computeEcmwfSnowAndPrecipType ()
+void GribReader::computeEcmwfSnowDepth ()
 {
 	const DataCode SFC_WEQ (GRB_PRV_SNOW_WEQ, LV_GND_SURF, 0);
 	const DataCode SFC_DENS (GRB_PRV_SNOW_DENS, LV_GND_SURF, 0);
-	const DataCode SFC_PTYPE (GRB_PRV_PTYPE, LV_GND_SURF, 0);
 	const DataCode SNOW_DEPTH (GRB_SNOW_DEPTH, LV_GND_SURF, 0);
-	const DataCode SNOW_CATEG (GRB_SNOW_CATEG, LV_GND_SURF, 0);
 
 	// Snow depth (m) = water equivalent (m) x 1000 / density (kg/m3)
 	if (getNumberOfGribRecords (SNOW_DEPTH) == 0
@@ -1046,30 +1043,6 @@ void GribReader::computeEcmwfSnowAndPrecipType ()
 						rec->setValue (i, j, w * 1000.0 / d);
 				}
 			storeRecordInMap (rec);
-		}
-	}
-
-	// Snow category from the precipitation type (WMO code table 4.201):
-	// 5 snow, 6 wet snow, 7 mixture of rain and snow. (No freezing rain
-	// category from it: mostly ECMWF's freezing drizzle, it covered far more
-	// than GFS's categorical freezing rain.)
-	if (getNumberOfGribRecords (SFC_PTYPE) > 0 && getNumberOfGribRecords (SNOW_CATEG) == 0)
-	{
-		for (long date : setAllDates)
-		{
-			GribRecord *pt = getRecord (SFC_PTYPE, date);
-			if (pt == nullptr)
-				continue;
-			GribRecord *snow = newRecordLike (pt, SNOW_CATEG);
-			for (int i=0; i<pt->getNi(); i++)
-				for (int j=0; j<pt->getNj(); j++) {
-					double v = pt->getValue (i, j);
-					if (!GribDataIsDef(v))
-						continue;
-					int code = (int) lround (v);
-					snow->setValue (i, j, (code == 5 || code == 6 || code == 7) ? 1 : 0);
-				}
-			storeRecordInMap (snow);
 		}
 	}
 }
@@ -1275,8 +1248,8 @@ double  GribReader::getDateInterpolatedValue (
 	}
 	else {
 		GribRecord *rec = getRecord (dtc, date);
-		if ( rec != nullptr)
-			return rec->getInterpolatedValue (lon, lat);
+		if ( rec != nullptr)     // classes: the nearest grid value
+			return rec->getInterpolatedValue (lon, lat, dtc.dataType != GRB_PRV_PRECIP_TYPE);
 	}
 	return GRIB_NOTDEF;
 }

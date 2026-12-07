@@ -97,6 +97,7 @@ class DialogLoadGRIB : public DialogBoxBase
 //        QCheckBox *chkTempMin;
 //        QCheckBox *chkTempMax;
         QCheckBox *chkSnowCateg;
+        QCheckBox *chkPrecipType;
         QCheckBox *chkFrzRainCateg;
         QCheckBox *chkSnowDepth;
         QCheckBox *chkCAPEsfc;
@@ -142,7 +143,7 @@ class DialogLoadGRIB : public DialogBoxBase
         
         bool    rain, cloud, pressure, wind, temp, humid, isotherm0;
 //        bool	tempMin, tempMax, snowDepth, snowCateg, frzRainCateg;
-        bool	snowDepth, snowCateg, frzRainCateg;
+        bool	snowDepth, snowCateg, frzRainCateg, precipType;
         bool 	CAPEsfc, CINsfc, cloudLayers;
         bool 	reflectivity, GUSTsfc;
 //		bool 	SUNSDsfc;

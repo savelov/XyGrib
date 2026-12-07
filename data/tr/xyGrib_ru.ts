@@ -427,6 +427,10 @@
         <source>Snow depth</source>
         <translation>Глубина снега</translation>
     </message>
+    <message>
+        <source>Precipitation type</source>
+        <translation>Тип осадков</translation>
+    </message>
 </context>
 <context>
     <name>ColorEditorWidget</name>
@@ -774,6 +778,18 @@
         <location filename="../../src/DataQString.cpp" line="259"/>
         <source>Wind wave</source>
         <translation>Ветровая волна</translation>
+    </message>
+    <message>
+        <source>Precipitation type</source>
+        <translation>Тип осадков</translation>
+    </message>
+    <message>
+        <source>Snow water equivalent</source>
+        <translation>Водный эквивалент снега</translation>
+    </message>
+    <message>
+        <source>Snow density</source>
+        <translation>Плотность снега</translation>
     </message>
 </context>
 <context>
@@ -1290,6 +1306,10 @@
         <location filename="../../src/DialogLoadGRIB.cpp" line="1799"/>
         <source>Atmosphere: geopotential altitude, wind, temperature, theta-e, relative humidity.</source>
         <translation>Атмосфера: геопотенциальная высота, ветер, температура, theta-e, относительная влажность.</translation>
+    </message>
+    <message>
+        <source>Precipitation type</source>
+        <translation>Тип осадков</translation>
     </message>
 </context>
 <context>
@@ -3924,6 +3944,10 @@
         <source>Longitudes-latitudes grid</source>
         <translation>Координатная сетка</translation>
     </message>
+    <message>
+        <source>Precipitation type</source>
+        <translation>Тип осадков</translation>
+    </message>
 </context>
 <context>
     <name>MeteoTableDialog</name>
@@ -4765,6 +4789,53 @@ Are you sure ?</source>
         <location filename="../../src/util/Util.cpp" line="565"/>
         <source>dd°mm,mm&apos;</source>
         <translation>dd°mm,mm&apos;</translation>
+    </message>
+    <message>
+        <source>type</source>
+        <translation>тип</translation>
+    </message>
+</context>
+<context>
+    <name>PrecipType</name>
+    <message>
+        <source>No precipitation</source>
+        <translation>Без осадков</translation>
+    </message>
+    <message>
+        <source>Drizzle</source>
+        <translation>Морось</translation>
+    </message>
+    <message>
+        <source>Rain</source>
+        <translation>Дождь</translation>
+    </message>
+    <message>
+        <source>Heavy rain</source>
+        <translation>Сильный дождь</translation>
+    </message>
+    <message>
+        <source>Wet snow / rain and snow</source>
+        <translation>Мокрый снег / дождь со снегом</translation>
+    </message>
+    <message>
+        <source>Snow</source>
+        <translation>Снег</translation>
+    </message>
+    <message>
+        <source>Graupel / ice pellets</source>
+        <translation>Крупа / ледяная крупа</translation>
+    </message>
+    <message>
+        <source>Hail</source>
+        <translation>Град</translation>
+    </message>
+    <message>
+        <source>Freezing rain</source>
+        <translation>Ледяной дождь</translation>
+    </message>
+    <message>
+        <source>Freezing drizzle</source>
+        <translation>Переохлаждённая морось</translation>
     </message>
 </context>
 </TS>

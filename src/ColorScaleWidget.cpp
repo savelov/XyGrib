@@ -15,6 +15,8 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
+#include "PrecipType.h"
+#include <cmath>
 #include <QPainter>
 #include <cmath>
 
@@ -67,6 +69,8 @@ void ColorScaleGraph::paintEvent (QPaintEvent *)
 		for (i=0; i<nb; i++) {
 			// Background
 			double v = sc->colors[i]->vmax;
+			if (dtc.dataType == GRB_PRV_PRECIP_TYPE)    // one band per class, up to code+0.5
+				v = sc->colors[i]->vmax - 0.5;
 			rgb = datacolors->getDataCodeColor (dtc, v, true);
 			bgcolor.setRgba (rgb);
 			h1 = dh + (nb-i-1)*hc;
@@ -117,6 +121,8 @@ QString ColorScaleGraph::formatValue (double v)
 			return QString("%1").arg(v,0,'f',0);
 		case GRB_FRZRAIN_CATEG :
 			return QString("%1").arg(v,0,'f',0);
+		case GRB_PRV_PRECIP_TYPE :
+			return PrecipType::abbreviation ((int) lround (v));
 		case GRB_CAPE :
 			return Util::formatCAPEsfc (v, false);
 		case GRB_WAV_SIG_HT :
