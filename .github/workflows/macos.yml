@@ -1,9 +1,9 @@
 name: macos
 
 # XyGrib.app in a .dmg for Apple silicon Macs, built with Homebrew's Qt 5.
-# Homebrew bottles target the runner's macOS, so the app needs macOS 14 or
-# later. Intel Macs: Homebrew has qt@5 bottles only for macOS 14 on Intel,
-# and GitHub has no free Intel macOS 14 runner any more.
+# Homebrew bottles target the runner's macOS, so the app needs macOS 15 or
+# later (GitHub retired the macos-14 image). Intel Macs: Homebrew has qt@5
+# bottles only for macOS 14 on Intel, and GitHub has no Intel macOS 14 runner.
 #
 # Homebrew disables qt@5 on 2027-05-19 (Qt 5 is out of support): after that
 # this job needs Qt 5 from elsewhere, or XyGrib ported to Qt 6.
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   app:
-    runs-on: macos-14
+    runs-on: macos-15
 
     steps:
       - uses: actions/checkout@v4

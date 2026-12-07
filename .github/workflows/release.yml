@@ -9,7 +9,7 @@ name: release
 # rather than copied, so a release ships what CI has been testing.
 #
 # Cost: standard GitHub-hosted runners (including windows-11-arm and
-# macos-14) are free and unlimited for public repositories, and release
+# macos-15) are free and unlimited for public repositories, and release
 # files do not count towards Actions storage. Build artifacts are kept for
 # 7 days only.
 
