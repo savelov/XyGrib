@@ -5,8 +5,8 @@
 #   ci/windows-bundle.sh <build dir> <output dir> <zip suffix, e.g. x64>
 #
 # XyGrib.exe, data\ next to it (Settings.cpp looks there), the Qt plugins
-# it loads, and every DLL from the MSYS2 prefix that the program or a plugin
-# needs, found with ldd until nothing new turns up.
+# it loads, the OpenSSL DLLs Qt loads by name, and every DLL from the MSYS2
+# prefix that any of these imports, until nothing new turns up.
 set -euo pipefail
 
 BUILD=$(cd "$1" && pwd)
@@ -56,15 +56,18 @@ for n in $(strings -n 6 "$NETDLL" | grep -iE '^lib(ssl|crypto)-[0-9]' | sort -u)
     echo "   bundled $n.dll"
 done
 
-# DLLs from the MSYS2 prefix, transitively
-for pass in 1 2 3 4 5 6; do
+# DLLs from the MSYS2 prefix, transitively, from the import tables
+# (objdump -p). Not ldd: ldd starts the program to see what it loads, and
+# on the ARM64 runner, where MSYS2's own tools run under x64 emulation, it
+# can hang. Imports that are not in $P/bin are Windows' own.
+imports() { objdump -p "$1" 2>/dev/null | awk '/DLL Name:/ {print $3}'; }
+for pass in 1 2 3 4 5 6 7 8; do
     new=0
-    while read -r dll; do
-        b=$(basename "$dll")
-        if [ ! -f "$DIST/$b" ]; then cp "$dll" "$DIST/"; new=1; fi
-    done < <(find "$DIST" -iname '*.exe' -o -iname '*.dll' | while read -r f; do
-                 ldd "$f" 2>/dev/null | awk -v p="$P/" 'index($3, p)==1 {print $3}'
-             done | sort -u)
+    for name in $(find "$DIST" \( -iname '*.exe' -o -iname '*.dll' \) \
+                  | while read -r f; do imports "$f"; done | sort -uf); do
+        [ -f "$DIST/$name" ] && continue
+        if [ -f "$P/bin/$name" ]; then cp "$P/bin/$name" "$DIST/"; new=1; fi
+    done
     [ "$new" -eq 0 ] && break
 done
 
