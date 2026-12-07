@@ -1080,12 +1080,17 @@ void GribReader::computeEcmwfSnowAndPrecipType ()
 }
 //----------------------------------------------------------------------------
 // Height (m above sea level) of the 0 deg C isotherm, for ECMWF open data,
-// which has no such field: the highest 0 deg C crossing of the column made of
-// the 2 m air at the model ground and the pressure levels above it (as
-// RADARXS backend/ifs_north.py zero_height). The model ground height is
-// the geopotential height profile at the surface pressure (linear in
-// ln p). Missing where the column is below 0 deg C down to the ground, like
-// ICON's HZEROCL, or above 0 deg C up to the top level.
+// which has no such field, defined as ICON's HZEROCL so that the two models
+// look alike in XyGrib:
+// - the highest 0 deg C crossing of the column made of the 2 m air at the
+//   model ground and the pressure levels above it (a warm layer above cold
+//   ground included); the ground height is the geopotential height profile
+//   at the surface pressure (linear in ln p)
+// - where the column is below 0 deg C down to the ground: the model ground
+//   height. That is what HZEROCL holds there: against ICON files of the same
+//   days it is within a few tens of metres of the IFS ground height in such
+//   columns (and ECMWF's own deg0l is 0 m above the ground there).
+// Missing only where the column is above 0 deg C up to the top level.
 void GribReader::computeIsotherm0FromProfile ()
 {
 	const DataCode ISO0 (GRB_GEOPOT_HGT, LV_ISOTHERM0, 0);
@@ -1151,18 +1156,23 @@ void GribReader::computeIsotherm0FromProfile ()
 				while (k0 < n-2 && lsp < lnp[k0+1])
 					k0++;
 				double zs = z[k0] + (lsp - lnp[k0]) / (lnp[k0+1] - lnp[k0]) * (z[k0+1] - z[k0]);
-				// walk up the column: ground, then the levels above it
+				// 1. walk up the column: ground, then the levels above it
 				double loZ = zs, loT = tg - 273.15;
 				double iso = GRIB_NOTDEF;
+				bool aboveZero = loT > 0;
 				for (int k=0; k<n; k++) {
 					if (z[k] <= zs + 10.0)
 						continue;       // below the model ground
 					double hz = z[k], ht = t[k] - 273.15;
 					if (loT > 0 && ht <= 0)
 						iso = loZ + (hz - loZ) * loT / (loT - ht);
+					aboveZero = aboveZero || ht > 0;
 					loZ = hz;
 					loT = ht;
 				}
+				// 2. below 0 deg C down to the ground: the ground
+				if (!GribDataIsDef(iso) && !aboveZero)
+					iso = zs;
 				rec->setValue (i, j, iso);
 			}
 		storeRecordInMap (rec);
