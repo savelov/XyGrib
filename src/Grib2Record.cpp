@@ -666,15 +666,22 @@ int Grib2Record::analyseProductType ()
     // table 4.2 (ecCodes localConcepts/ecmf): 0-1-193 total precipitation
     // in m (accumulated) - the NCEP local number for freezing rain - and
     // 0-6-192 total cloud cover as a fraction 0-1. 0-1-195 (convective
-    // precipitation), 0-1-198 (snowfall) and 0-1-254 (snow depth, m of water)
-    // would be read as other NCEP parameters. Units: see the constructor.
+    // precipitation) and 0-1-198 (snowfall) would be read as other NCEP
+    // parameters. Units: see the constructor.
     if (idCenter == 98) {
         if (paramcat == 1 && paramnumber == 193)
             return (pdtnum == 8 && timeRange == 4) ? GRB_PRECIP_TOT : GRB_TYPE_NOT_DEFINED;
         if (paramcat == 6 && paramnumber == 192)
             return GRB_CLOUD_TOT;
-        if (paramcat == 1 && (paramnumber == 195 || paramnumber == 198 || paramnumber == 254))
+        if (paramcat == 1 && (paramnumber == 195 || paramnumber == 198))
             return GRB_TYPE_NOT_DEFINED;
+        // inputs of snow depth, snow / freezing rain categories (GribReader)
+        if (paramcat == 1 && paramnumber == 254)
+            return GRB_PRV_SNOW_WEQ;        // sd, m of water equivalent
+        if (paramcat == 1 && paramnumber == 61)
+            return GRB_PRV_SNOW_DENS;       // rsn, kg/m3
+        if (paramcat == 1 && paramnumber == 19)
+            return GRB_PRV_PTYPE;           // ptype, code table 4.201
     }
 
     if (pdtnum==0 || pdtnum== 2  || pdtnum== 12 ) {

@@ -108,6 +108,8 @@ class GribReader : public RegularGridReader, public LongTaskMessage
         void createListDates ();
         //void removeRecordInMap (GribRecord *rec);
 		void computeMissingData ();   // RH DewPoint ThetaE
+		void computeEcmwfSnowAndPrecipType ();
+		void computeIsotherm0FromProfile ();
 		void analyseRecords ();
 
 		int seekgb_zu (

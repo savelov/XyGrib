@@ -34,6 +34,8 @@ public:
     static QVector<int> forecastHoursFor(int days, int interval, bool longRun = true);
     // Levels of the Skew-T diagram that IFS open data has
     static QVector<int> skewTLevels();
+    // Fields to download ("param/levtype/level") for the request
+    static QSet<QString> fieldsFor(const GribRequestParams &params);
 
 private slots:
     void slotProbeFinished();
@@ -43,7 +45,6 @@ private slots:
 private:
     struct Range { qint64 offset; qint64 length; int slot; };
 
-    QSet<QString> buildFieldList() const;
     QString fileUrl(const QDateTime &run, int hour, const QString &levtype,
                     const QString &ext) const;
     QStringList filesOfStep() const;           // "" (0.25 deg) or "sfc" / "pl"

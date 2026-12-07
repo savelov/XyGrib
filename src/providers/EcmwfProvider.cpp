@@ -85,9 +85,8 @@ QVector<int> EcmwfProvider::skewTLevels()
     return { 1000, 925, 850, 700, 600, 500, 400, 300, 200, 100 };
 }
 
-QSet<QString> EcmwfProvider::buildFieldList() const
+QSet<QString> EcmwfProvider::fieldsFor(const GribRequestParams &p)
 {
-    const GribRequestParams &p = requestParams;
     QSet<QString> f;
     auto sfc = [&f](const char *param) { f.insert(key(param, "sfc", 0)); };
     auto pl = [&f](const char *param, int hpa) { f.insert(key(param, "pl", hpa)); };
@@ -102,6 +101,20 @@ QSet<QString> EcmwfProvider::buildFieldList() const
     if (p.cloud) sfc("tcc");
     if (p.GUSTsfc) sfc("10fg");          // maximum since the previous step
     if (p.CAPEsfc) sfc("mucape");        // most unstable CAPE
+    // Snow depth: water equivalent and density, from which GribReader
+    // computes the depth
+    if (p.snowDepth) { sfc("sd"); sfc("rsn"); }
+    // Snow and freezing rain categories: from the precipitation type
+    if (p.snowCateg || p.frzRainCateg) sfc("ptype");
+    // 0 deg C isotherm: not in IFS open data; GribReader finds it in the
+    // temperature profile (2 m and 1000 to 500 hPa) above the model ground
+    // (surface pressure on the geopotential height profile)
+    if (p.isotherm0) {
+        for (int hpa : { 1000, 925, 850, 700, 600, 500 })
+            for (const char *v : { "t", "gh" })
+                pl(v, hpa);
+        sfc("sp"); sfc("2t");
+    }
 
     const struct { bool on; int hpa; } alt[] = {
         { p.altitudeData200, 200 }, { p.altitudeData300, 300 },
@@ -170,7 +183,7 @@ void EcmwfProvider::startDownload(const GribRequestParams &params)
     baseUrl = Util::getSetting("ecmwfOpenDataUrl", QString(BASE_URL)).toString();
     while (baseUrl.endsWith('/')) baseUrl.chop(1);
     resolDir = (params.resolution > 0 && params.resolution < 0.2f) ? "0p1" : "0p25";
-    fields = buildFieldList();
+    fields = fieldsFor(params);
     wantedHours = forecastHoursFor(params.days, params.interval, true);
 
     QDateTime now = QDateTime::currentDateTimeUtc();

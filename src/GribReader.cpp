@@ -19,6 +19,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cassert>
 
 #include "GribReader.h"
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
 #include "Util.h"
 #include "DataQString.h"
 #include "Therm.h"
@@ -250,6 +254,11 @@ bool GribReader::checkAndStoreRecordInMap (GribRecord *rec)
 					&& rec->getLevelType()==LV_GND_SURF && rec->getLevelValue()==0)
 			//-----------------------------------------
 			|| (rec->getDataType()==GRB_FRZRAIN_CATEG
+					&& rec->getLevelType()==LV_GND_SURF && rec->getLevelValue()==0)
+			// ECMWF inputs of snow depth and of the snow / freezing rain
+			// categories, see computeMissingData
+			|| ((rec->getDataType()==GRB_PRV_SNOW_WEQ || rec->getDataType()==GRB_PRV_SNOW_DENS
+			     || rec->getDataType()==GRB_PRV_PTYPE)
 					&& rec->getLevelType()==LV_GND_SURF && rec->getLevelValue()==0)
 			//-----------------------------------------
 			|| (rec->getDataType()==GRB_CLOUD_TOT
@@ -894,6 +903,14 @@ void GribReader::computeMissingData ()
 	}
 
 	//-----------------------------------------------------
+	// ECMWF open data: snow depth from its water equivalent and density,
+	// snow and freezing rain categories from the precipitation type, and
+	// the 0 deg C isotherm from the temperature profile
+	//-----------------------------------------------------
+	computeEcmwfSnowAndPrecipType ();
+	computeIsotherm0FromProfile ();
+
+	//-----------------------------------------------------
 	// Are dewpoint data in file ?
 	// If no, compute it with Magnus-Tetens formula, if possible.
 	//-----------------------------------------------------
@@ -982,6 +999,176 @@ void GribReader::computeMissingData ()
 	}
 }
 //-------------------------------------------------------
+//----------------------------------------------------------------------------
+// A copy of model (same grid and date) as dtc, with every value set to NOTDEF
+static GribRecord *newRecordLike (GribRecord *model, const DataCode &dtc)
+{
+	GribRecord *rec = new GribRecord(*model);
+	rec->setDataCode (dtc);
+	for (int i=0; i<model->getNi(); i++)
+		for (int j=0; j<model->getNj(); j++)
+			rec->setValue (i, j, GRIB_NOTDEF);
+	return rec;
+}
+static bool sameGrid (const GribRecord *a, const GribRecord *b)
+{
+	return a && b && a->getNi() == b->getNi() && a->getNj() == b->getNj();
+}
+//----------------------------------------------------------------------------
+void GribReader::computeEcmwfSnowAndPrecipType ()
+{
+	const DataCode SFC_WEQ (GRB_PRV_SNOW_WEQ, LV_GND_SURF, 0);
+	const DataCode SFC_DENS (GRB_PRV_SNOW_DENS, LV_GND_SURF, 0);
+	const DataCode SFC_PTYPE (GRB_PRV_PTYPE, LV_GND_SURF, 0);
+	const DataCode SNOW_DEPTH (GRB_SNOW_DEPTH, LV_GND_SURF, 0);
+	const DataCode SNOW_CATEG (GRB_SNOW_CATEG, LV_GND_SURF, 0);
+	const DataCode FRZRAIN_CATEG (GRB_FRZRAIN_CATEG, LV_GND_SURF, 0);
+
+	// Snow depth (m) = water equivalent (m) x 1000 / density (kg/m3)
+	if (getNumberOfGribRecords (SNOW_DEPTH) == 0
+	        && getNumberOfGribRecords (SFC_WEQ) > 0 && getNumberOfGribRecords (SFC_DENS) > 0)
+	{
+		for (long date : setAllDates)
+		{
+			GribRecord *weq = getRecord (SFC_WEQ, date);
+			GribRecord *dens = getRecord (SFC_DENS, date);
+			if (!sameGrid (weq, dens))
+				continue;
+			GribRecord *rec = newRecordLike (weq, SNOW_DEPTH);
+			for (int i=0; i<weq->getNi(); i++)
+				for (int j=0; j<weq->getNj(); j++) {
+					double w = weq->getValue (i, j);
+					double d = dens->getValue (i, j);
+					if (!GribDataIsDef(w))
+						continue;
+					if (w <= 0)
+						rec->setValue (i, j, 0);
+					else if (GribDataIsDef(d) && d > 0)
+						rec->setValue (i, j, w * 1000.0 / d);
+				}
+			storeRecordInMap (rec);
+		}
+	}
+
+	// Precipitation type (WMO code table 4.201): 1 rain, 3 freezing rain,
+	// 5 snow, 6 wet snow, 7 mixture of rain and snow, 8 ice pellets,
+	// 12 freezing drizzle. Snow category: 5, 6, 7; freezing rain: 3, 12.
+	if (getNumberOfGribRecords (SFC_PTYPE) > 0)
+	{
+		bool doSnow = getNumberOfGribRecords (SNOW_CATEG) == 0;
+		bool doFrz = getNumberOfGribRecords (FRZRAIN_CATEG) == 0;
+		for (long date : setAllDates)
+		{
+			GribRecord *pt = getRecord (SFC_PTYPE, date);
+			if (pt == nullptr)
+				continue;
+			GribRecord *snow = doSnow ? newRecordLike (pt, SNOW_CATEG) : nullptr;
+			GribRecord *frz = doFrz ? newRecordLike (pt, FRZRAIN_CATEG) : nullptr;
+			for (int i=0; i<pt->getNi(); i++)
+				for (int j=0; j<pt->getNj(); j++) {
+					double v = pt->getValue (i, j);
+					if (!GribDataIsDef(v))
+						continue;
+					int code = (int) lround (v);
+					if (snow) snow->setValue (i, j, (code == 5 || code == 6 || code == 7) ? 1 : 0);
+					if (frz) frz->setValue (i, j, (code == 3 || code == 12) ? 1 : 0);
+				}
+			if (snow) storeRecordInMap (snow);
+			if (frz) storeRecordInMap (frz);
+		}
+	}
+}
+//----------------------------------------------------------------------------
+// Height (m above sea level) of the 0 deg C isotherm, for ECMWF open data,
+// which has no such field: the highest 0 deg C crossing of the column made of
+// the 2 m air at the model ground and the pressure levels above it (as
+// RADARXS backend/ifs_north.py zero_height). The model ground height is
+// the geopotential height profile at the surface pressure (linear in
+// ln p). Missing where the column is below 0 deg C down to the ground, like
+// ICON's HZEROCL, or above 0 deg C up to the top level.
+void GribReader::computeIsotherm0FromProfile ()
+{
+	const DataCode ISO0 (GRB_GEOPOT_HGT, LV_ISOTHERM0, 0);
+	const DataCode T2 (GRB_TEMP, LV_ABOV_GND, 2);
+	const DataCode PS (GRB_PRESSURE, LV_GND_SURF, 0);
+	if (getNumberOfGribRecords (ISO0) > 0
+	        || getNumberOfGribRecords (T2) == 0 || getNumberOfGribRecords (PS) == 0)
+		return;
+	GribRecord *first = getFirstGribRecord (T2);
+	if (first == nullptr || first->getDataCenterModel() != ECMWF)
+		return;
+
+	// levels with temperature and geopotential height, bottom up
+	std::vector<int> levels;
+	for (const Altitude &alt : getAllAltitudes (GRB_TEMP)) {
+		if (alt.levelType != LV_ISOBARIC)
+			continue;
+		if (getNumberOfGribRecords (DataCode(GRB_GEOPOT_HGT, LV_ISOBARIC, alt.levelValue)) > 0)
+			levels.push_back (alt.levelValue);
+	}
+	if (levels.size() < 3)
+		return;
+	std::sort (levels.begin(), levels.end(), std::greater<int>());
+	const int n = levels.size();
+
+	for (long date : setAllDates)
+	{
+		GribRecord *t2 = getRecord (T2, date);
+		GribRecord *ps = getRecord (PS, date);
+		if (!sameGrid (t2, ps))
+			continue;
+		std::vector<GribRecord *> recT (n), recZ (n);
+		bool ok = true;
+		for (int k=0; k<n && ok; k++) {
+			recT[k] = getRecord (DataCode(GRB_TEMP, LV_ISOBARIC, levels[k]), date);
+			recZ[k] = getRecord (DataCode(GRB_GEOPOT_HGT, LV_ISOBARIC, levels[k]), date);
+			ok = sameGrid (t2, recT[k]) && sameGrid (t2, recZ[k]);
+		}
+		if (!ok)
+			continue;
+		GribRecord *rec = newRecordLike (t2, ISO0);
+		std::vector<double> lnp (n), z (n), t (n);
+		for (int k=0; k<n; k++)
+			lnp[k] = log ((double) levels[k]);
+		for (int i=0; i<t2->getNi(); i++)
+			for (int j=0; j<t2->getNj(); j++)
+			{
+				double tg = t2->getValue (i, j);
+				double p = ps->getValue (i, j);
+				bool def = GribDataIsDef(tg) && GribDataIsDef(p) && p > 0;
+				for (int k=0; k<n && def; k++) {
+					z[k] = recZ[k]->getValue (i, j);
+					t[k] = recT[k]->getValue (i, j);
+					def = GribDataIsDef(z[k]) && GribDataIsDef(t[k]);
+				}
+				if (!def)
+					continue;
+				// model ground height: z at the surface pressure, linear in
+				// ln p between the levels around it (extrapolated below the
+				// lowest one)
+				double lsp = log (p / 100.0);
+				int k0 = 0;
+				while (k0 < n-2 && lsp < lnp[k0+1])
+					k0++;
+				double zs = z[k0] + (lsp - lnp[k0]) / (lnp[k0+1] - lnp[k0]) * (z[k0+1] - z[k0]);
+				// walk up the column: ground, then the levels above it
+				double loZ = zs, loT = tg - 273.15;
+				double iso = GRIB_NOTDEF;
+				for (int k=0; k<n; k++) {
+					if (z[k] <= zs + 10.0)
+						continue;       // below the model ground
+					double hz = z[k], ht = t[k] - 273.15;
+					if (loT > 0 && ht <= 0)
+						iso = loZ + (hz - loZ) * loT / (loT - ht);
+					loZ = hz;
+					loT = ht;
+				}
+				rec->setValue (i, j, iso);
+			}
+		storeRecordInMap (rec);
+	}
+}
+//----------------------------------------------------------------------------
 double GribReader::computeDewPoint (double lon, double lat, time_t now)
 {
 	double dewpoint = GRIB_NOTDEF;
