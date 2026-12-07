@@ -51,6 +51,9 @@ jobs:
         run: |
           set -e
           export HOME=$(mktemp -d)
+          # macOS finds the home folder from the account, not from $HOME;
+          # this is the variable it honours (settings: ~/Library/Preferences)
+          export CFFIXED_USER_HOME=$HOME
           app=$(cd dist && pwd)/XyGrib.app
           cd "$(mktemp -d)"     # not the checkout, which has a data/ of its own
           export QT_DEBUG_PLUGINS=1      # says why a plugin does not load
@@ -65,7 +68,7 @@ jobs:
           kill $pid || true
           grep -v "QFactoryLoader\|Got keys\|checking directory\|looking at" run.log | tail -20 || true
           grep -rh "appDataDir=" "$HOME" | grep -q "XyGrib.app/Contents/Resources" \
-            || { echo "data directory not found inside the bundle"; grep -rh appDataDir "$HOME" || true; exit 1; }
+            || { echo "data directory not found inside the bundle"; grep -rh appDataDir "$HOME" /Users/runner/Library/Preferences 2>/dev/null || true; find "$HOME" -name '*.ini'; exit 1; }
           echo "OK: started and found its data"
 
       # HTTPS from the bundled Qt (XyGrib downloads GRIBs over https): what
