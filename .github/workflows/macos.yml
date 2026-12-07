@@ -53,15 +53,17 @@ jobs:
           export HOME=$(mktemp -d)
           app=$(cd dist && pwd)/XyGrib.app
           cd "$(mktemp -d)"     # not the checkout, which has a data/ of its own
+          export QT_DEBUG_PLUGINS=1      # says why a plugin does not load
           "$app/Contents/MacOS/XyGrib" -Ini:appLanguage=en > run.log 2>&1 &
           pid=$!
           sleep 25
           if ! kill -0 $pid 2>/dev/null; then
-            wait $pid; rc=$?; cat run.log
+            set +e; wait $pid; rc=$?; set -e
+            tail -60 run.log
             echo "XyGrib exited early with code $rc"; exit 1
           fi
           kill $pid || true
-          cat run.log
+          grep -v "QFactoryLoader\|Got keys\|checking directory\|looking at" run.log | tail -20 || true
           grep -rh "appDataDir=" "$HOME" | grep -q "XyGrib.app/Contents/Resources" \
             || { echo "data directory not found inside the bundle"; grep -rh appDataDir "$HOME" || true; exit 1; }
           echo "OK: started and found its data"
