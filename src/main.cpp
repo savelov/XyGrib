@@ -256,7 +256,7 @@ int main (int argc, char *argv[])
 	assert (win);
 	//-----------------------------------------------------
 	if (shiftsWindow) {
-		QRect rsz = QApplication::desktop()->screenGeometry ();
+		QRect rsz = QGuiApplication::primaryScreen()->availableGeometry ();
 		int ws = rsz.width ();
 		int hs = rsz.height ();
 		int x = win->x ();

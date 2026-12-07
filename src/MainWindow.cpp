@@ -1951,7 +1951,7 @@ void MainWindow::slotMouseClicked(QMouseEvent * e)
 			}
             break;
         }
-        case Qt::MidButton :   // Centre la carte sur le point
+        case Qt::MiddleButton :   // Centre la carte sur le point
             proj->setCentralPixel(e->x(), e->y());
             terre->setProjection(proj);
             break;

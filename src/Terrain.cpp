@@ -912,9 +912,9 @@ void  Terrain::keyReleaseEvent (QKeyEvent *e)
 void  Terrain::wheelEvent(QWheelEvent * e)
 {
 //printf("wheelEvent\n");
-    double k = 1 + .002 * e->delta();
+    double k = 1 + .002 * e->angleDelta().y();
 	
-    if (e->delta() != 0)
+    if (e->angleDelta().y() != 0)
 		deltaZoomWheel *= k;
     else {
         e->ignore();
