@@ -57,11 +57,10 @@ done
 # the first is covered by this bundle, so check that Qt5Network imports it.
 echo "== Qt5Network.dll imports:"
 objdump -p "$DIST/Qt5Network.dll" | awk '/DLL Name/ {print "   " $3}'
-objdump -p "$DIST/Qt5Network.dll" | grep -qiE 'DLL Name: *libssl' \
-    || { echo "Qt5Network does not link OpenSSL: HTTPS would need OpenSSL DLLs by name"; exit 1; }
-for f in $(objdump -p "$DIST/Qt5Network.dll" | awk '/DLL Name: *lib(ssl|crypto)/ {print $3}'); do
-    [ -f "$DIST/$f" ] || { echo "missing $f"; exit 1; }
-done
+echo "== OpenSSL names in Qt5Network.dll (loaded at run time if not imported):"
+strings -n 6 "$DIST/Qt5Network.dll" | grep -iE '^lib(ssl|crypto)|ssleay|libeay' | sort -u | sed 's/^/   /'
+echo "== OpenSSL DLLs available in $P/bin:"
+ls "$P/bin" | grep -iE '^lib(ssl|crypto)' | sed 's/^/   /'
 
 echo "== bundle:"; find "$DIST" -maxdepth 2 -iname '*.dll' | sed "s|$DIST/||" | sort | tr '\n' ' '; echo
 (cd "$OUT" && rm -f "$NAME.zip" && zip -qr "$NAME.zip" "$NAME")

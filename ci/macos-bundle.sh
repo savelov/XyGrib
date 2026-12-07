@@ -34,6 +34,9 @@ cp "$SRC/data/img/xyGrib.icns" "$RES/"
 
 "$QT/bin/macdeployqt" "$APP" -verbose=1
 
+# Plugins XyGrib never loads (on-screen keyboards for touch input)
+rm -rf "$APP/Contents/PlugIns/virtualkeyboard" "$APP/Contents/PlugIns/platforminputcontexts"
+
 # Libraries that still load from Homebrew: copy into Frameworks, repoint.
 # Repeat, since a copied library may need others.
 FW="$APP/Contents/Frameworks"
@@ -59,12 +62,23 @@ for pass in 1 2 3 4 5; do
     [ "$moved" -eq 0 ] && break
 done
 
+# A library's own install name (its id) may still say Homebrew: it is not
+# used for loading, but set it to where the library now is.
+while IFS= read -r -d '' f; do
+    file "$f" | grep -q 'Mach-O.*dynamically linked shared library' || continue
+    own=$(otool -D "$f" | sed -n 2p)
+    case "$own" in "$BREW"/*|/usr/local/*)
+        install_name_tool -id "@executable_path/../${f#"$APP"/Contents/}" "$f" ;;
+    esac
+done < <(find "$APP" -type f -print0)
+
 codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 
 # Nothing may still come from Homebrew (or /usr/local on Intel)
 left=$(find "$APP" -type f -print0 | xargs -0 file | grep Mach-O | cut -d: -f1 \
-       | while read -r f; do otool -L "$f" | awk 'NR>1 {print $1}' \
+       | while read -r f; do own=$(otool -D "$f" | sed -n 2p);
+             otool -L "$f" | awk -v own="$own" 'NR>1 && $1 != own {print $1}' \
        | grep -E "^($BREW|/usr/local)/" | sed "s|^|$(basename "$f"): |"; done || true)
 if [ -n "$left" ]; then
     echo "still loading from outside the bundle:"; echo "$left"; exit 1
