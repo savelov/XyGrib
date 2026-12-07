@@ -37,25 +37,44 @@ cp "$SRC/data/img/xyGrib.icns" "$RES/"
 # Plugins XyGrib never loads (on-screen keyboards for touch input)
 rm -rf "$APP/Contents/PlugIns/virtualkeyboard" "$APP/Contents/PlugIns/platforminputcontexts"
 
-# Libraries that still load from Homebrew: copy into Frameworks, repoint.
-# Repeat, since a copied library may need others.
+# Libraries macdeployqt leaves out: references that still point into
+# Homebrew, and relative ones (@rpath/..., @loader_path/...) to non-Qt
+# libraries it did not copy (e.g. libwebp -> @rpath/libsharpyuv.0.dylib).
+# Copy each into Frameworks and repoint; repeat, since a copied library may
+# need others.
 FW="$APP/Contents/Frameworks"
 mkdir -p "$FW"
-for pass in 1 2 3 4 5; do
+find_in_brew() {     # basename -> a file in Homebrew, or nothing
+    for c in "$BREW/lib/$1" "$BREW"/opt/*/lib/"$1"; do
+        [ -f "$c" ] && { echo "$c"; return; }
+    done
+}
+for pass in 1 2 3 4 5 6; do
     moved=0
     while IFS= read -r -d '' f; do
         file "$f" | grep -q 'Mach-O' || continue
         own=$(otool -D "$f" | sed -n 2p)
-        for d in $(otool -L "$f" | awk -v b="$BREW" 'NR>1 && index($1, b"/")==1 {print $1}'); do
+        for d in $(otool -L "$f" | awk 'NR>1 {print $1}'); do
             [ "$d" = "$own" ] && continue
+            case "$d" in
+                *.framework/*) continue ;;                 # Qt: macdeployqt's job
+                "$BREW"/*|/usr/local/*) src="$d" ;;
+                @rpath/*|@loader_path/*)
+                    src=""
+                    if [ ! -f "$FW/$(basename "$d")" ]; then
+                        src=$(find_in_brew "$(basename "$d")")
+                        [ -n "$src" ] || continue         # left to the final check
+                    fi ;;
+                *) continue ;;                            # @executable_path/..., system
+            esac
             base=$(basename "$d")
             if [ ! -f "$FW/$base" ]; then
-                cp "$d" "$FW/$base"
+                cp "$src" "$FW/$base"
                 chmod u+w "$FW/$base"
                 install_name_tool -id "@executable_path/../Frameworks/$base" "$FW/$base"
             fi
             install_name_tool -change "$d" "@executable_path/../Frameworks/$base" "$f"
-            echo "  pass $pass: $base in $(basename "$f")"
+            echo "  pass $pass: $d in $(basename "$f")"
             moved=1
         done
     done < <(find "$APP" -type f -print0)
@@ -75,14 +94,31 @@ done < <(find "$APP" -type f -print0)
 codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 
-# Nothing may still come from Homebrew (or /usr/local on Intel)
-left=$(find "$APP" -type f -print0 | xargs -0 file | grep Mach-O | cut -d: -f1 \
-       | while read -r f; do own=$(otool -D "$f" | sed -n 2p);
-             otool -L "$f" | awk -v own="$own" 'NR>1 && $1 != own {print $1}' \
-       | grep -E "^($BREW|/usr/local)/" | sed "s|^|$(basename "$f"): |"; done || true)
-if [ -n "$left" ]; then
-    echo "still loading from outside the bundle:"; echo "$left"; exit 1
+# Every reference of every binary must resolve to a file in the bundle (or
+# to macOS itself), and nothing may load from Homebrew.
+bad=""
+while IFS= read -r -d '' f; do
+    file "$f" | grep -q 'Mach-O' || continue
+    own=$(otool -D "$f" | sed -n 2p)
+    dir=$(dirname "$f")
+    for d in $(otool -L "$f" | awk 'NR>1 {print $1}'); do
+        [ "$d" = "$own" ] && continue
+        case "$d" in
+            /System/*|/usr/lib/*) continue ;;
+            @executable_path/*) t="$APP/Contents/MacOS/${d#@executable_path/}" ;;
+            @loader_path/*)     t="$dir/${d#@loader_path/}" ;;
+            @rpath/*)           t="$FW/${d#@rpath/}" ;;
+            *)                  t="$d" ;;
+        esac
+        case "$t" in "$APP"/*) [ -e "$t" ] && continue ;; esac
+        bad="$bad
+  $(basename "$f") -> $d"
+    done
+done < <(find "$APP" -type f -print0)
+if [ -n "$bad" ]; then
+    echo "references that do not resolve inside the bundle:$bad"; exit 1
 fi
+echo "all library references resolve inside the bundle"
 
 DMG="$OUT/XyGrib-$VERSION-macos-$ARCH.dmg"
 ln -s /Applications "$STAGE/Applications"
