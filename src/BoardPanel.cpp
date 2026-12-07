@@ -16,6 +16,8 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include "PrecipType.h"
+#include <cmath>
 #include <QMouseEvent>
 
 #include "BoardPanel.h"
@@ -161,6 +163,15 @@ void BoardPanel::showDataPointInfo (
 			lbSnowDepth.setText(Util::formatSnowDepth(pf.snowDepth));
 		else
 			lbSnowDepth.setText("");
+	}
+	if (cellPrecipType->isVisible()) {
+		if (pf.hasPrecipType()) {
+			int code = (int) lround (pf.precipType);
+			lbPrecipType.setText (code == PrecipType::NONE ? PrecipType::name (code)
+					: PrecipType::name (code) + " (" + PrecipType::abbreviation (code) + ")");
+		}
+		else
+			lbPrecipType.setText("");
 	}
 	if (cellCAPECIN->isVisible()) {
 		if (pf.hasCAPEsfc())
@@ -324,6 +335,7 @@ BoardPanel::BoardPanel (QWidget *parent)
         lbWaterTemp.setText("0");
         lbIsotherm0HGT.setText("0");
         lbSnowDepth.setText("0");
+        lbPrecipType.setText("0");
         lbCAPEsfc.setText("0");
         lbCINsfc.setText("0");
         // added by david
@@ -360,6 +372,7 @@ BoardPanel::BoardPanel (QWidget *parent)
         lbWaterTemp.setText("");
         lbIsotherm0HGT.setText("");
         lbSnowDepth.setText("");
+        lbPrecipType.setText("");
         lbCAPEsfc.setText("");
         lbCINsfc.setText("");
         // added by david
@@ -428,6 +441,8 @@ void BoardPanel::updateLabelsSizes()
     lbIsotherm0HGT.setFrameStyle(style);
     lbSnowDepth.setFrameStyle(style);
     lbSnowDepth.setMinimumWidth( fmt.width(strlong) );
+    lbPrecipType.setFrameStyle(style);
+    lbPrecipType.setMinimumWidth( fmt.width(strlong) );
     lbSnowCateg.setFrameStyle(style);
     lbSnowCateg.setMinimumWidth( fmt.width(strlong) );
 
@@ -565,6 +580,7 @@ void BoardPanel::createMenuPopup ()
 	addAction (tr("Relative humidity"), "boardPanelHumidity", cellHumidRel);
 	addAction (tr("Isotherm 0°C"), "boardPanelIsotherm0", cellIsotherm0);
 	addAction (tr("Snow (depth)"), "boardPanelSnowDepth", cellSnowDepth);
+	addAction (tr("Precipitation type"), "boardPanelPrecipType", cellPrecipType);
 	addAction (tr("CAPE CIN"), "boardPanelCAPE", cellCAPECIN);
     // added by david
     addAction (tr("Reflectivity"), "boardPanelReflect", cellReflect);
@@ -631,6 +647,7 @@ void BoardPanel::createInterface ()
 	cellHumidRel = new BoardPanelCell (mainFrame, mainFrameLay);
 	cellIsotherm0 = new BoardPanelCell (mainFrame, mainFrameLay);
 	cellSnowDepth = new BoardPanelCell (mainFrame, mainFrameLay);
+	cellPrecipType = new BoardPanelCell (mainFrame, mainFrameLay);
     // added by david
     cellReflect = new BoardPanelCell (mainFrame, mainFrameLay);
     cellCAPECIN = new BoardPanelCell (mainFrame, mainFrameLay);
@@ -715,6 +732,11 @@ void BoardPanel::createInterface ()
         hlay->addWidget(new QLabel(tr("Snow depth")), 10, Qt::AlignRight);
         hlay->addWidget(&lbSnowDepth, 0, Qt::AlignRight);
         cellSnowDepth->setLayout(hlay);
+
+    hlay = newQHBoxLayout ();
+        hlay->addWidget(new QLabel(tr("Precipitation type")), 10, Qt::AlignRight);
+        hlay->addWidget(&lbPrecipType, 0, Qt::AlignRight);
+        cellPrecipType->setLayout(hlay);
 
     // added by david
     hlay = newQHBoxLayout ();

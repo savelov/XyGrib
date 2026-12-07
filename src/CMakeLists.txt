@@ -37,6 +37,7 @@ providers/EcmwfProvider.h
 providers/MeteoFranceProvider.h
 providers/LegacyProxyProvider.h
 Grib2Record.h
+PrecipType.h
 GribAnimator.h
 GribPlot.h
 GribReader.h
@@ -96,6 +97,7 @@ providers/EcmwfProvider.cpp
 providers/MeteoFranceProvider.cpp
 providers/LegacyProxyProvider.cpp
 Grib2Record.cpp
+PrecipType.cpp
 GribAnimator.cpp
 GribPlot.cpp
 GribReader.cpp

@@ -29,6 +29,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "DwdWaveProvider.h"
 #include "DwdIconProvider.h"
 #include "DwdComboProvider.h"
+#include "EcmwfProvider.h"
 
 DialogLoadGRIB *globalDial;
 
@@ -88,6 +89,7 @@ DialogLoadGRIB::DialogLoadGRIB (QNetworkAccessManager *netManager, QWidget *pare
 //    tempMax = true;
     snowDepth = true;
     snowCateg = true;
+    precipType = true;
     CAPEsfc = true;
     CINsfc = true;
     reflectivity = true;
@@ -130,6 +132,7 @@ DialogLoadGRIB::DialogLoadGRIB (QNetworkAccessManager *netManager, QWidget *pare
 //    connect(chkTempMin, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
 //    connect(chkTempMax, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
     connect(chkSnowCateg, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
+    connect(chkPrecipType, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
     connect(chkFrzRainCateg, SIGNAL(stateChanged(int)), this, SLOT(slotParameterUpdated()));
     connect(chkSnowDepth, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
     connect(chkCAPEsfc, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
@@ -237,8 +240,14 @@ void DialogLoadGRIB::slotGribDataReceived (QByteArray *content, QString fileName
 	savedFileName = "";
 //    QFileInfo fi (fileName + ".bz2");
     QFileInfo fi (fileName);
+    // The providers name the file after model and run (gfs_20261207_12z.grb2):
+    // a second download of the same run would overwrite the first, so the
+    // name offered gets a counter when the file exists (..._12z_2.grb2).
+    QString offered = path + fi.fileName();
+    for (int n = 2; QFileInfo::exists(offered) && n < 1000; n++)
+        offered = path + fi.completeBaseName() + QString("_%1.").arg(n) + fi.suffix();
     fileName = Util::getSaveFileName (nullptr,
-                 tr("Save GRIB file"), path+fi.fileName());
+                 tr("Save GRIB file"), offered);
 	if (fileName != "")
     {
         QFile saveFile (fileName);
@@ -356,6 +365,8 @@ void DialogLoadGRIB::saveParametersSettings ()
 	h.insert("downloadSnowDepth", snowDepth);
 	h.insert("downloadSnowCateg", snowCateg);
 	h.insert("downloadFrzRainCateg", frzRainCateg);
+	if (chkPrecipType->isEnabled())      // keep the choice across other models
+		h.insert("downloadPrecipType", precipType);
 	h.insert("downloadCAPEsfc", CAPEsfc);
     h.insert("downloadCINsfc", CINsfc);
     h.insert("downloadReflectivity", reflectivity);
@@ -450,6 +461,7 @@ void DialogLoadGRIB::updateParameters ()
     snowDepth   = chkSnowDepth->isChecked();
     snowCateg   = chkSnowCateg->isChecked();
     frzRainCateg = chkFrzRainCateg->isChecked();
+    precipType   = chkPrecipType->isChecked() && chkPrecipType->isEnabled();
     CAPEsfc      = chkCAPEsfc->isChecked();
     CINsfc      = chkCINsfc->isChecked();
     reflectivity      = chkReflectivity->isChecked();
@@ -671,59 +683,100 @@ void DialogLoadGRIB::slotAtmModelSettings()
 
     else if (amod == "ECMWF")
     {
-        cbResolution->clear();
-        cbResolution->addItem("0.5");
-        cbResolution->setEnabled(false);
-        cbDays->clear();
-        cbDays->addItems(QStringList()<<"1"<<"2"<<"3"<<"4"<<"5"<<"6"<<"7"<<"8"<<"9"<<"10");
-        ind = Util::getSetting("downloadIndNbDays", 9).toInt();
-        ind = Util::inRange(ind, 0, cbDays->count()-1);
-        cbDays->setCurrentIndex(ind);
-        ind = 0;
+        // Straight from ECMWF open data (EcmwfProvider): IFS at 0.25 or
+        // 0.1 deg, every 3 h to +144 h then every 6 h to +360 h, runs every
+        // 6 hours (06 and 18 UTC to +144 h), all pressure levels. Snow depth
+        // and the 0 deg C isotherm are computed from other fields
+        // (GribReader::computeMissingData); precipitation type from ptype.
+        if (!Util::getSetting("useLegacyProxyServer", false).toBool())
+        {
+            cbResolution->clear();
+            cbResolution->addItems(QStringList()<< "0.25" << "0.1");
+            cbResolution->setEnabled(true);
+            ind = Util::getSetting("downloadIndResolution", 0).toInt();
+            cbResolution->setCurrentIndex(Util::inRange(ind, 0, cbResolution->count()-1));
+            cbDays->clear();
+            cbDays->addItems(QStringList()<<"1"<<"2"<<"3"<<"4"<<"5"<<"6"<<"7"<<"8"
+                                          <<"9"<<"10"<<"11"<<"12"<<"13"<<"14"<<"15");
+            ind = Util::getSetting("downloadIndNbDays", 9).toInt();
+            cbDays->setCurrentIndex(Util::inRange(ind, 0, cbDays->count()-1));
+            cbInterval->clear();
+            cbInterval->addItems(QStringList()<<"3"<<"6"<<"12"<<"24");
+            cbInterval->setMinimumWidth (0);
+            ind = Util::getSetting("downloadIndInterval", 1).toInt();
+            cbInterval->setCurrentIndex(Util::inRange(ind, 0, cbInterval->count()-1));
+            ind = 0;
+            cbRunCycle->clear();
+            cbRunCycle->insertItem (ind++, tr("Last"), "last");
+            cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
+            cbRunCycle->insertItem (ind++, tr("6 hr"), "06");
+            cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
+            cbRunCycle->insertItem (ind++, tr("18 hr"), "18");
 
-        cbInterval->clear();
-        cbInterval->addItems(QStringList()<< "24");
-//        cbInterval->setMinimumWidth (sizemin);
-//        ind = Util::getSetting("downloadIndInterval", 0).toInt();
-//        ind = Util::inRange(ind, 0, cbInterval->count()-1);
-        cbInterval->setCurrentIndex(0);
+            for (QCheckBox *c : { chkWind, chkGUSTsfc, chkPressure, chkTemp, chkCAPEsfc,
+                                  chkCloud, chkHumid, chkRain, chkIsotherm0, chkSnowDepth,
+                                  chkAltitude200, chkAltitude300, chkAltitude400, chkAltitude500,
+                                  chkAltitude600, chkAltitude700, chkAltitude850, chkAltitude925,
+                                  chkAltitude_All, chkAltitude_SkewT })
+                c->setEnabled(true);
+            // snow / freezing rain: not ECMWF fields; see the precipitation type
+            for (QCheckBox *c : { chkCINsfc, chkReflectivity, chkFrzRainCateg, chkSnowCateg }) {
+                c->setEnabled(false);
+                c->setChecked(false);
+            }
+        }
+        else
+        {
+            // Legacy proxy server: 0.5 deg, 24 h, pressure and 500 / 850 hPa
+            cbResolution->clear();
+            cbResolution->addItem("0.5");
+            cbResolution->setEnabled(false);
+            cbDays->clear();
+            cbDays->addItems(QStringList()<<"1"<<"2"<<"3"<<"4"<<"5"<<"6"<<"7"<<"8"<<"9"<<"10");
+            ind = Util::getSetting("downloadIndNbDays", 9).toInt();
+            ind = Util::inRange(ind, 0, cbDays->count()-1);
+            cbDays->setCurrentIndex(ind);
+            ind = 0;
 
-//        ind = 0;
-        cbRunCycle->clear();
-        cbRunCycle->insertItem (ind++, tr("Last"), "last");
-        cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
-        cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
+            cbInterval->clear();
+            cbInterval->addItems(QStringList()<< "24");
+            cbInterval->setCurrentIndex(0);
 
-        // reactivate what might have been off
-        chkPressure->setEnabled(true);
+            cbRunCycle->clear();
+            cbRunCycle->insertItem (ind++, tr("Last"), "last");
+            cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
+            cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
 
-        chkAltitude200->setEnabled(false);
-        chkAltitude300->setEnabled(false);
-        chkAltitude400->setEnabled(false);
-        chkAltitude500->setEnabled(true);
-        chkAltitude600->setEnabled(false);
-        chkAltitude700->setEnabled(false);
-        chkAltitude850->setEnabled(true);
-        chkAltitude925->setEnabled(false);
+            // reactivate what might have been off
+            chkPressure->setEnabled(true);
 
-        chkAltitude_All->setEnabled(false);
-        chkAltitude_SkewT->setEnabled(false);
+            chkAltitude200->setEnabled(false);
+            chkAltitude300->setEnabled(false);
+            chkAltitude400->setEnabled(false);
+            chkAltitude500->setEnabled(true);
+            chkAltitude600->setEnabled(false);
+            chkAltitude700->setEnabled(false);
+            chkAltitude850->setEnabled(true);
+            chkAltitude925->setEnabled(false);
 
-        // deactivate unvalid parameters
-        chkWind->setEnabled(false); chkWind->setChecked(false);
-        chkGUSTsfc->setEnabled(false); chkGUSTsfc->setChecked(false);
-        chkTemp->setEnabled(false); chkTemp->setChecked(false);
-        chkCAPEsfc->setEnabled(false); chkCAPEsfc->setChecked(false);
-        chkCloud->setEnabled(false); chkCloud->setChecked(false);
-        chkHumid->setEnabled(false); chkHumid->setChecked(false);
-        chkRain->setEnabled(false); chkRain->setChecked(false);
-        chkSnowCateg->setEnabled(false); chkSnowCateg->setChecked(false);
-        chkFrzRainCateg->setEnabled(false); chkFrzRainCateg->setChecked(false);
-        chkCINsfc->setEnabled(false); chkCINsfc->setChecked(false);
-        chkReflectivity->setEnabled(false); chkReflectivity->setChecked(false);
-        chkIsotherm0->setEnabled(false); chkIsotherm0->setChecked(false);
-        chkSnowDepth->setEnabled(false); chkSnowDepth->setChecked(false);
+            chkAltitude_All->setEnabled(false);
+            chkAltitude_SkewT->setEnabled(false);
 
+            // deactivate unvalid parameters
+            chkWind->setEnabled(false); chkWind->setChecked(false);
+            chkGUSTsfc->setEnabled(false); chkGUSTsfc->setChecked(false);
+            chkTemp->setEnabled(false); chkTemp->setChecked(false);
+            chkCAPEsfc->setEnabled(false); chkCAPEsfc->setChecked(false);
+            chkCloud->setEnabled(false); chkCloud->setChecked(false);
+            chkHumid->setEnabled(false); chkHumid->setChecked(false);
+            chkRain->setEnabled(false); chkRain->setChecked(false);
+            chkSnowCateg->setEnabled(false); chkSnowCateg->setChecked(false);
+            chkFrzRainCateg->setEnabled(false); chkFrzRainCateg->setChecked(false);
+            chkCINsfc->setEnabled(false); chkCINsfc->setChecked(false);
+            chkReflectivity->setEnabled(false); chkReflectivity->setChecked(false);
+            chkIsotherm0->setEnabled(false); chkIsotherm0->setChecked(false);
+            chkSnowDepth->setEnabled(false); chkSnowDepth->setChecked(false);
+        }
     }
     else if (amod == "NAM CONUS")
     {
@@ -1123,6 +1176,15 @@ void DialogLoadGRIB::slotAtmModelSettings()
         setWaveSelectors();
     }
 
+    // Precipitation type: straight from ECMWF (ptype) or DWD (ICON ww)
+    bool noProxyPT = !Util::getSetting("useLegacyProxyServer", false).toBool();
+    bool hasPT = noProxyPT && (amod == "ECMWF" || amod == "ICON-EU" || amod == "ICON");
+    chkPrecipType->setEnabled(hasPT);
+    if (hasPT)
+        chkPrecipType->setChecked(Util::getSetting("downloadPrecipType", true).toBool());
+    else
+        chkPrecipType->setChecked(false);
+
     // propagate the change
     slotParameterUpdated ();
 
@@ -1445,6 +1507,9 @@ void DialogLoadGRIB::slotParameterUpdated ()
     // ICON-EU alone or ICON, straight from DWD (DwdIconProvider)
     bool iconGlobal = atmosphericModel == "ICON";
     bool iconDirect = noProxy && (atmosphericModel == "ICON-EU" || iconGlobal) && !dwdCombo;
+    // ECMWF IFS open data, straight from ECMWF (EcmwfProvider)
+    bool ecmwfDirect = noProxy && atmosphericModel == "ECMWF";
+    double ecmwfDownloadMB = 0;
     if (dwdDirect)
     {
         qint64 bytes = DwdWaveProvider::estimateBytes(waveModel,
@@ -1460,6 +1525,7 @@ void DialogLoadGRIB::slotParameterUpdated ()
         qint64 steps = DwdComboProvider::commonHours(waveModel, days, interval).size();
         // ICON-EU fields beyond the surface set: CAPE, CIN, pressure levels
         int extraFields = (CAPEsfc ? 1 : 0) + (CINsfc ? 1 : 0) + (isotherm0 ? 1 : 0)
+                          + (precipType ? 1 : 0)
                           + nbalt * (nbskewt > 0 ? 1 : 5) + nbskewt;
         qint64 perStep = DwdIconProvider::bytesPerStep(pressure, wind, temp, humid,
                                                        rain, cloud, GUSTsfc, snowDepth,
@@ -1481,6 +1547,7 @@ void DialogLoadGRIB::slotParameterUpdated ()
         int nFields = (pressure ? 1 : 0) + (wind ? 2 : 0) + (temp ? 1 : 0) + (humid ? 1 : 0)
                     + (rain ? 1 : 0) + (cloud ? 1 : 0) + (GUSTsfc ? 1 : 0) + (snowDepth ? 1 : 0)
                     + (CAPEsfc ? 1 : 0) + (CINsfc ? 1 : 0) + (isotherm0 ? 1 : 0)
+                    + (precipType ? 1 : 0)
                     // with Skew-T, an altitude level adds only its
                     // geopotential (T, RH, U, V are in the Skew-T set)
                     + nbalt * (nbskewt > 0 ? 1 : 5) + nbskewt;
@@ -1488,6 +1555,35 @@ void DialogLoadGRIB::slotParameterUpdated ()
         qint64 steps = DwdIconProvider::forecastHoursFor(days, interval, iconGlobal).size();
         qint64 bytes = steps * nFields * (nodes * 2 + 200);
         estimate = (int) qMin<qint64>(bytes, 2000000000LL);
+    }
+    else if (ecmwfDirect)
+    {
+        // Every field is cropped to the area (plus one node each side) at
+        // the IFS resolution; ECMWF packs most fields with 12 to 16 bits
+        // (CCSDS), counted here as 16 bits per point.
+        double d = cbResolution->currentText().toDouble();
+        if (d <= 0) d = 0.25;
+        double dx = qMin(fabs(xmax - xmin), 360.0);
+        double dy = qMin(fabs(ymax - ymin), 180.0);
+        qint64 nodes = qint64(ceil(dx / d) + 3) * qint64(ceil(dy / d) + 3);
+        GribRequestParams p {};
+        p.pressure = pressure; p.wind = wind; p.temp = temp; p.humid = humid;
+        p.rain = rain; p.cloud = cloud; p.GUSTsfc = GUSTsfc; p.CAPEsfc = CAPEsfc;
+        p.isotherm0 = isotherm0; p.snowDepth = snowDepth;
+        p.snowCateg = snowCateg; p.frzRainCateg = frzRainCateg; p.precipType = precipType;
+        p.altitudeData200 = chkAltitude200->isChecked(); p.altitudeData300 = chkAltitude300->isChecked();
+        p.altitudeData400 = chkAltitude400->isChecked(); p.altitudeData500 = chkAltitude500->isChecked();
+        p.altitudeData600 = chkAltitude600->isChecked(); p.altitudeData700 = chkAltitude700->isChecked();
+        p.altitudeData850 = chkAltitude850->isChecked(); p.altitudeData925 = chkAltitude925->isChecked();
+        p.skewTData = chkAltitude_SkewT->isChecked();
+        int nFields = EcmwfProvider::fieldsFor(p).size();
+        qint64 steps = EcmwfProvider::forecastHoursFor(days, interval).size();
+        qint64 bytes = steps * nFields * (nodes * 2 + 200);
+        estimate = (int) qMin<qint64>(bytes, 2000000000LL);
+        // ECMWF publishes global fields only: every field is downloaded
+        // whole and cropped here. About 0.7 MB per field at 0.25 deg and
+        // 4.5 MB at 0.1 deg (CCSDS, 7 to 16 bits per value by parameter).
+        ecmwfDownloadMB = steps * nFields * (d < 0.2 ? 4.5 : 0.7);
     }
     else
     {
@@ -1532,9 +1628,13 @@ void DialogLoadGRIB::slotParameterUpdated ()
     // Same 100 MB cap for ICON-EU + GWAM/EWAM (DwdComboProvider) and for
     // ICON-EU or ICON alone (DwdIconProvider, also straight from DWD;
     // pressure levels and Skew-T data make bigger files).
-    const double maxKB = (dwdDirect || dwdCombo || iconDirect) ? 102400 : 51200;
-    if (dwdDirect || dwdCombo || iconDirect)
+    // ECMWF open data likewise (EcmwfProvider).
+    const double maxKB = (dwdDirect || dwdCombo || iconDirect || ecmwfDirect) ? 102400 : 51200;
+    if (dwdDirect || dwdCombo || iconDirect || ecmwfDirect)
         sizeMsg.replace("50 MB", "100 MB");
+    if (ecmwfDirect && ecmwfDownloadMB > 0)
+        sizeMsg += tr(" - download ≃ %1 MB of global fields")
+                   .arg(ecmwfDownloadMB, 0, 'f', 0);
     slotGribMessage(sizeMsg);
 
     if (estimate == 0 || estKB > maxKB)
@@ -1568,7 +1668,7 @@ void DialogLoadGRIB::slotBtOK()
                     xmin, xmax, ymin, ymax,
                     resolution, interval, days, cycle,
 					wind, pressure, rain, cloud, temp, humid, isotherm0,
-                    snowDepth, snowCateg, frzRainCateg,
+                    snowDepth, snowCateg, frzRainCateg, precipType,
                     CAPEsfc, CINsfc, reflectivity,
 					chkAltitude200->isChecked(),
 					chkAltitude300->isChecked(),
@@ -1777,6 +1877,8 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
     assert(chkFrzRainCateg);
     chkSnowDepth     = new QCheckBox(tr("Snow (depth)"));
     assert(chkSnowDepth);
+    chkPrecipType    = new QCheckBox(tr("Precipitation type"));
+    assert(chkPrecipType);
     chkCAPEsfc     = new QCheckBox(tr("CAPE")+" ("+tr("surface")+")");
     assert(chkCAPEsfc);
     chkCINsfc     = new QCheckBox(tr("CIN")+" ("+tr("surface")+")");
@@ -1803,6 +1905,7 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
     chkSnowDepth->setChecked  (Util::getSetting("downloadSnowDepth", true).toBool());
     chkSnowCateg->setChecked  (Util::getSetting("downloadSnowCateg", true).toBool());
     chkFrzRainCateg->setChecked  (Util::getSetting("downloadFrzRainCateg", true).toBool());
+    chkPrecipType->setChecked  (Util::getSetting("downloadPrecipType", true).toBool());
     chkCAPEsfc->setChecked  (Util::getSetting("downloadCAPEsfc", true).toBool());
     chkCINsfc->setChecked  (Util::getSetting("downloadCINsfc", true).toBool());
     chkReflectivity->setChecked  (Util::getSetting("downloadReflectivity", true).toBool());
@@ -1998,6 +2101,7 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
 		tgrid->addWidget( chkSnowCateg ,  lig++, col, Qt::AlignLeft);
 		tgrid->addWidget( chkSnowDepth ,  lig++, col, Qt::AlignLeft);
 		tgrid->addWidget( chkFrzRainCateg , lig++, col, Qt::AlignLeft);
+		tgrid->addWidget( chkPrecipType , lig++, col, Qt::AlignLeft);
     tabWidget->addTab (ftmp, tr("Surface Data"));
 	//-------------------------------------------
 	// Altitude TAB

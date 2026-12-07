@@ -16,6 +16,8 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include "PrecipType.h"
+#include <cmath>
 #include <QTimer>
 
 #include "Astro.h"
@@ -278,6 +280,9 @@ void MeteoTableWidget::createTable()
 		}
 		else if (dataType==GRB_FRZRAIN_CATEG && levelType==LV_GND_SURF && levelValue==0){
 			addLine_Categorical (GRB_FRZRAIN_CATEG, lig++);
+		}
+		else if (dataType==GRB_PRV_PRECIP_TYPE && levelType==LV_GND_SURF && levelValue==0){
+			addLine_PrecipType (lig++);
 		}
 		else if (dataType==GRB_SNOW_DEPTH && levelType==LV_GND_SURF && levelValue==0){
 			addLine_SnowDepth (lig++);
@@ -904,6 +909,33 @@ void MeteoTableWidget::addLine_Categorical (uchar type, int lig)
 		else
 			bgColor = Qt::white;
 		addCell_content(txt, layout,lig,col, 1,1, bgColor);
+	}
+}
+//-----------------------------------------------------------------
+// Precipitation type: the class abbreviation (DZ, RA, SN, FZRA ...) on the
+// class colour of the map, the class name as tooltip
+void MeteoTableWidget::addLine_PrecipType (int lig)
+{
+	int col = 0;
+	addCell_title_dataline (tr("Precipitation type"), true, lig,col);
+	col ++;
+	for (auto iter=lspinfos.begin(); iter!=lspinfos.end(); ++iter, col++)
+	{
+		DataPointInfo * pinfo = *iter;
+		QColor bgColor = Qt::white;
+		QString txt;
+		if (pinfo->hasPrecipType()) {
+			int code = (int) lround (pinfo->precipType);
+			txt = PrecipType::abbreviation (code);
+			if (code != PrecipType::NONE)
+				bgColor = QColor (PrecipType::color (code));
+		}
+		addCell_content(txt, layout,lig,col, 1,1, bgColor);
+		if (pinfo->hasPrecipType()) {
+			QLayoutItem *item = layout->itemAtPosition (lig, col);
+			if (item && item->widget())
+				item->widget()->setToolTip (PrecipType::name ((int) lround (pinfo->precipType)));
+		}
 	}
 }
 //-----------------------------------------------------------------

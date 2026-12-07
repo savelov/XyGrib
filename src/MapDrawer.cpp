@@ -468,6 +468,7 @@ void MapDrawer::draw_MeteoData_Gridded
         case GRB_SNOW_DEPTH :
 		case GRB_SNOW_CATEG :
 		case GRB_FRZRAIN_CATEG :
+		case GRB_PRV_PRECIP_TYPE :
 			windArrowsColor.setRgb(140, 120, 100);
 			currentArrowsColor.setRgb(140, 120, 100);
 			break;

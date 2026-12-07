@@ -94,6 +94,7 @@ class BoardPanel : public QDockWidget
 		BoardPanelCell *cellHumidRel;
 		BoardPanelCell *cellIsotherm0;
 		BoardPanelCell *cellSnowDepth;
+		BoardPanelCell *cellPrecipType;
 		BoardPanelCell *cellCAPECIN;
         // added by david
         BoardPanelCell *cellReflect;
@@ -121,6 +122,7 @@ class BoardPanel : public QDockWidget
 		QLabel     lbDewPoint;
 		QLabel     lbIsotherm0HGT;
 		QLabel     lbSnowDepth;
+		QLabel     lbPrecipType;
 		QLabel     lbSnowCateg;
 		QLabel     lbCAPEsfc;
 		QLabel     lbCINsfc;

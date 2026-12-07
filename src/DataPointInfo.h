@@ -43,6 +43,7 @@ class DataPointInfo
         bool hasSnowDepth()     const {return GribDataIsDef(snowDepth);}
         bool hasSnowCateg()     const {return GribDataIsDef(snowCateg);}
         bool hasFrzRainCateg()  const {return GribDataIsDef(frzRainCateg);}
+        bool hasPrecipType()    const {return GribDataIsDef(precipType);}
         bool hasCAPEsfc()   	const {return GribDataIsDef(CAPEsfc);}
         bool hasCINsfc()   	const {return GribDataIsDef(CINsfc);}
         // added by david
@@ -119,6 +120,7 @@ class DataPointInfo
         float   snowDepth;
         float   snowCateg;
         float   frzRainCateg;
+        float   precipType;         // PrecipType code
         float   CAPEsfc;
         float   CINsfc;
         // added by david

@@ -214,6 +214,9 @@ QString DataCodeStr::toString_name (const DataCode &dtc)
 		case GRB_PRV_WIND_JET     : return tr("Wind (jet stream)");
 		case GRB_PRV_DIFF_TEMPDEW : return tr("Gap temperature-dew point");
 		case GRB_PRV_THETA_E      : return tr("Theta-e");
+		case GRB_PRV_SNOW_WEQ     : return tr("Snow water equivalent");
+		case GRB_PRV_SNOW_DENS    : return tr("Snow density");
+		case GRB_PRV_PRECIP_TYPE  : return tr("Precipitation type");
         case GRB_WIND_GUST    :
             if (Util::getSetting("useAbsoluteGustSpeed", true).toBool())
                 return tr("Absolute wind gust");

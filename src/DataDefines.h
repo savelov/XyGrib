@@ -130,6 +130,11 @@ enum {
  GRB_WAV_MAX_PER   =208,   /* s */
  GRB_WAV_MAX_HT    =220,   /* m */
 
+ // ECMWF open data, inputs of computed fields (GribReader::computeMissingData)
+ GRB_PRV_SNOW_WEQ   =239,   /* private: snow depth water equivalent, m (ECMWF sd) */
+ GRB_PRV_SNOW_DENS  =240,   /* private: snow density, kg/m3 (ECMWF rsn) */
+ GRB_PRV_PRECIP_TYPE=238,   /* private: precipitation type at the ground, PrecipType codes */
+
  GRB_PRV_WAV_SIG    =242,   /* private: all parameter */
  GRB_PRV_WAV_MAX    =243,   /* private: all parameter */
  GRB_PRV_WAV_SWL    =244,   /* private: all parameter */

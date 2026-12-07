@@ -58,6 +58,7 @@ class DataColors    // inherited by GriddedPlotter
         QRgb   getReflectColor (double v, bool smooth);
 		QRgb   getCloudColor   (double v, bool smooth);
 		QRgb   getBinaryColor  (double v, bool smooth);
+		QRgb   getPrecipTypeColor (double v, bool smooth);
         QRgb   getWaveHeightColor    (double v, bool smooth);
         QRgb   getWhiteCapColor    (double v, bool smooth);
         QRgb   getThetaEColor    (double v, bool smooth);
@@ -86,6 +87,7 @@ class DataColors    // inherited by GriddedPlotter
 		ColorScale colors_HumidRel;
 		ColorScale colors_DeltaTemp;
 		ColorScale colors_Binary;
+		ColorScale colors_PrecipType;      // legend: one band per class
 		ColorScale colors_WaveHeight;
 		ColorScale colors_WhiteCap;
 		ColorScale colors_ThetaE;

@@ -429,7 +429,14 @@ void  GriddedPlotter::drawColorMapGeneric_1D (
                 lon += 360.0;    // tour complet ?
             if (rec->isPointInMap(lon, lat))
             {
-                v = rec->getInterpolatedValue (lon, lat, mustInterpolateValues);
+                // classes (precipitation type): never blended; with the smooth
+                // colour map the class boundaries are smooth curves, else the
+                // grid cells
+                if (dtc.dataType == GRB_PRV_PRECIP_TYPE)
+                    v = smooth ? rec->getClassValueUsingRegularGrid (lon, lat)
+                               : rec->getInterpolatedValue (lon, lat, false);
+                else
+                    v = rec->getInterpolatedValue (lon, lat, mustInterpolateValues);
                 if (GribDataIsDef(v))
                 {
                     rgb = (this->*function_getColor) (v, smooth);

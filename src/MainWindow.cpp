@@ -710,6 +710,7 @@ void MainWindow::disableMenubarItems()
 	menuBar->acView_SnowDepth->setEnabled(false);
 
 	menuBar->acView_FrzRainCateg->setEnabled(false);
+	menuBar->acView_PrecipType->setEnabled(false);
 
 	menuBar->acView_CAPEsfc->setEnabled (false);
     menuBar->acView_CINsfc->setEnabled (false);
@@ -819,6 +820,7 @@ void MainWindow::setMenubarItems()
 	if (plotter->hasDataType (GRB_SNOW_DEPTH)) menuBar->acView_SnowDepth->setEnabled(true);
 
 	if (plotter->hasDataType (GRB_FRZRAIN_CATEG)) menuBar->acView_FrzRainCateg->setEnabled(true);
+	if (plotter->hasDataType (GRB_PRV_PRECIP_TYPE)) menuBar->acView_PrecipType->setEnabled(true);
 
 	if (plotter->hasDataType (GRB_CAPE)) menuBar->acView_CAPEsfc->setEnabled (true);
     if (plotter->hasDataType (GRB_CIN)) menuBar->acView_CINsfc->setEnabled (true);
@@ -2062,6 +2064,9 @@ void MainWindow::setMenubarColorMapData (const DataCode &dtc, bool trigAction)
 		case GRB_FRZRAIN_CATEG :
 			act = mb->acView_FrzRainCateg;
 			break;
+		case GRB_PRV_PRECIP_TYPE :
+			act = mb->acView_PrecipType;
+			break;
 		case GRB_SNOW_DEPTH :
 			act = mb->acView_SnowDepth;
 			break;
@@ -2204,6 +2209,8 @@ void MainWindow::slot_GroupColorMap (QAction *act)
     	dtc.set (GRB_SNOW_CATEG,LV_GND_SURF,0);
     else if (act == mb->acView_FrzRainCateg)
     	dtc.set (GRB_FRZRAIN_CATEG,LV_GND_SURF,0);
+    else if (act == mb->acView_PrecipType)
+    	dtc.set (GRB_PRV_PRECIP_TYPE,LV_GND_SURF,0);
     else if (act == mb->acView_SnowDepth)
     	dtc.set (GRB_SNOW_DEPTH,LV_GND_SURF,0);
     else if (act == mb->acView_CAPEsfc)

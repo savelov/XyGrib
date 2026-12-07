@@ -62,7 +62,7 @@ void FileLoaderGRIB::getGribFile(
         bool wind, bool pressure, bool rain,
         bool cloud, bool temp, bool humid, bool isotherm0,
         bool snowDepth,
-		bool snowCateg, bool frzRainCateg,
+		bool snowCateg, bool frzRainCateg, bool precipType,
         bool CAPEsfc, bool CINsfc, bool reflectivity,
 		bool altitudeData200,
 		bool altitudeData300,
@@ -100,6 +100,7 @@ void FileLoaderGRIB::getGribFile(
     params.snowDepth = snowDepth;
     params.snowCateg = snowCateg;
     params.frzRainCateg = frzRainCateg;
+    params.precipType = precipType;
     params.CAPEsfc = CAPEsfc;
     params.CINsfc = CINsfc;
     params.reflectivity = reflectivity;

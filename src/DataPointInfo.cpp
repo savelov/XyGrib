@@ -122,6 +122,7 @@ DataPointInfo::DataPointInfo (GriddedReader *reader,
 	snowDepth    = getValue(DataCode(GRB_SNOW_DEPTH,LV_GND_SURF,0));
 	snowCateg    = getValue(DataCode(GRB_SNOW_CATEG,LV_GND_SURF,0));
 	frzRainCateg = getValue(DataCode(GRB_FRZRAIN_CATEG,LV_GND_SURF,0));
+	precipType   = getValue(DataCode(GRB_PRV_PRECIP_TYPE,LV_GND_SURF,0));
 	CAPEsfc = getValue(DataCode(GRB_CAPE,LV_GND_SURF,0));
     CINsfc = getValue(DataCode(GRB_CIN,LV_GND_SURF,0));
     // added by david
@@ -286,6 +287,8 @@ float DataPointInfo::getDataValue (const DataCode &dtc) const
 			return snowCateg;
 		case GRB_FRZRAIN_CATEG: 
 			return frzRainCateg;
+		case GRB_PRV_PRECIP_TYPE:
+			return precipType;
 		case GRB_TMAX         : 
 			return tempMax;
 		case GRB_TMIN         : 

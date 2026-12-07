@@ -16,6 +16,8 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include "PrecipType.h"
+#include <cmath>
 #include <QFileDialog>
 #include <QTextStream>
 #include <QMessageBox>
@@ -506,6 +508,9 @@ int MeteoTableDialog::SYLK_addData_gen (SylkFile &slk, int lig,int col, DataCode
 				case GRB_SNOW_CATEG   : 
 				case GRB_FRZRAIN_CATEG: 
 					txt = Util::formatCategoricalData (val); 
+					break;
+				case GRB_PRV_PRECIP_TYPE :
+					txt = PrecipType::abbreviation ((int) lround (val));
 					break;
 				case GRB_TEMP_POT     : 
 				case GRB_TMAX         : 

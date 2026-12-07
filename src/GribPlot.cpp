@@ -435,6 +435,7 @@ void GribPlot::draw_ColoredMapPlain (
 		case GRB_SNOW_DEPTH :
 		case GRB_SNOW_CATEG :
 		case GRB_FRZRAIN_CATEG :
+		case GRB_PRV_PRECIP_TYPE :
 		case GRB_CAPE :
 		case GRB_CIN :
         // added by david
