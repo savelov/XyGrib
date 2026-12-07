@@ -43,6 +43,7 @@ jobs:
           FLAGS=""
           [ "$(uname -m)" = aarch64 ] && FLAGS="-fsigned-char"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGEN_TRANSLATIONS=OFF \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_C_FLAGS="$FLAGS" -DCMAKE_CXX_FLAGS="$FLAGS"
           cmake --build build
 
@@ -55,6 +56,10 @@ jobs:
         run: |
           set -e
           export HOME=$(mktemp -d) APPIMAGE_EXTRACT_AND_RUN=1
+          # the runners set XDG_CONFIG_HOME to the real home: Qt would write
+          # (and read) the settings there instead of the clean HOME
+          export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share \
+                 XDG_CACHE_HOME=$HOME/.cache
           app=$(realpath dist/*.AppImage)
           # from an empty directory: XyGrib also looks for data/ in the current
           # directory, and the checkout has one
@@ -67,7 +72,8 @@ jobs:
           # 124 = still running when timeout stopped it, which is the goal
           [ "$rc" -eq 124 ] || { echo "XyGrib exited early with code $rc"; exit 1; }
           grep -rh "appDataDir=" "$HOME" | grep -q "/usr$" \
-            || { echo "data directory not found inside the AppImage"; exit 1; }
+            || { echo "data directory not found inside the AppImage";
+                 find / -name xygrib.ini 2>/dev/null -exec grep -H appDataDir {} \; ; exit 1; }
           echo "OK: started and found its data"
 
       - uses: actions/upload-artifact@v4

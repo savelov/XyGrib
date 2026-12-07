@@ -54,6 +54,7 @@ jobs:
           P=$MINGW_PREFIX
           lib() { for f in "$@"; do [ -f "$P/lib/$f" ] && { echo "$P/lib/$f"; return; }; done; echo "missing: $*" >&2; exit 1; }
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGEN_TRANSLATIONS=OFF \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DPROJ_LIBRARIES="$(lib libproj.dll.a)"       -DPROJ_INCLUDE_DIRS="$P/include" \
             -DBZIP2_LIBRARIES="$(lib libbz2.dll.a)"       -DBZIP2_INCLUDE_DIR="$P/include" \
             -DZLIB_LIBRARIES="$(lib libz.dll.a)"          -DZLIB_INCLUDE_DIR="$P/include" \

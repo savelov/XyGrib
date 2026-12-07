@@ -35,6 +35,7 @@ jobs:
         run: |
           BREW=$(brew --prefix)
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGEN_TRANSLATIONS=OFF \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_PREFIX_PATH="$(brew --prefix qt@5);$BREW" \
             -DLIBNOVA_LIBRARY="$(brew --prefix libnova)/lib/libnova.dylib" \
             -DLIBNOVA_INCLUDE_DIR="$(brew --prefix libnova)/include" \
