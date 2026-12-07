@@ -43,7 +43,7 @@ jobs:
         with:
           msystem: ${{ matrix.msystem }}
           update: ${{ matrix.arch == 'x64' }}
-          install: zip
+          install: ${{ matrix.arch == 'x64' && 'zip' || '' }}
           pacboy: >-
             ${{ matrix.arch == 'x64' && 'cc:p cmake:p ninja:p qt5-base:p proj:p libnova:p
             openjpeg2:p libpng:p zlib:p bzip2:p libaec:p' || '' }}
@@ -66,7 +66,7 @@ jobs:
           for p in cc cmake ninja qt5-base proj libnova openjpeg2 libpng zlib bzip2 libaec; do
             pkgs="$pkgs ${MINGW_PACKAGE_PREFIX}-$p"
           done
-          pacman -S --needed --noconfirm $pkgs
+          pacman -S --needed --noconfirm zip $pkgs
 
       # The Windows branch of CMakeLists.txt looks for static libproj.a,
       # libbz2.a, libz.a and libpng.a (a hand-made static build); with MSYS2
