@@ -104,8 +104,10 @@ QSet<QString> EcmwfProvider::fieldsFor(const GribRequestParams &p)
     // Snow depth: water equivalent and density, from which GribReader
     // computes the depth
     if (p.snowDepth) { sfc("sd"); sfc("rsn"); }
-    // Snow and freezing rain categories: from the precipitation type
-    if (p.snowCateg || p.frzRainCateg) sfc("ptype");
+    // Snow category: from the precipitation type. (No freezing rain
+    // category: IFS has none, and one made from ptype, mostly its freezing
+    // drizzle, covered far more than GFS's.)
+    if (p.snowCateg) sfc("ptype");
     // 0 deg C isotherm: not in IFS open data; GribReader finds it in the
     // temperature profile (2 m and 1000 to 500 hPa) above the model ground
     // (surface pressure on the geopotential height profile)

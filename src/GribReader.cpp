@@ -904,7 +904,7 @@ void GribReader::computeMissingData ()
 
 	//-----------------------------------------------------
 	// ECMWF open data: snow depth from its water equivalent and density,
-	// snow and freezing rain categories from the precipitation type, and
+	// snow category from the precipitation type, and
 	// the 0 deg C isotherm from the temperature profile
 	//-----------------------------------------------------
 	computeEcmwfSnowAndPrecipType ();
@@ -1022,7 +1022,6 @@ void GribReader::computeEcmwfSnowAndPrecipType ()
 	const DataCode SFC_PTYPE (GRB_PRV_PTYPE, LV_GND_SURF, 0);
 	const DataCode SNOW_DEPTH (GRB_SNOW_DEPTH, LV_GND_SURF, 0);
 	const DataCode SNOW_CATEG (GRB_SNOW_CATEG, LV_GND_SURF, 0);
-	const DataCode FRZRAIN_CATEG (GRB_FRZRAIN_CATEG, LV_GND_SURF, 0);
 
 	// Snow depth (m) = water equivalent (m) x 1000 / density (kg/m3)
 	if (getNumberOfGribRecords (SNOW_DEPTH) == 0
@@ -1050,31 +1049,27 @@ void GribReader::computeEcmwfSnowAndPrecipType ()
 		}
 	}
 
-	// Precipitation type (WMO code table 4.201): 1 rain, 3 freezing rain,
-	// 5 snow, 6 wet snow, 7 mixture of rain and snow, 8 ice pellets,
-	// 12 freezing drizzle. Snow category: 5, 6, 7; freezing rain: 3, 12.
-	if (getNumberOfGribRecords (SFC_PTYPE) > 0)
+	// Snow category from the precipitation type (WMO code table 4.201):
+	// 5 snow, 6 wet snow, 7 mixture of rain and snow. (No freezing rain
+	// category from it: mostly ECMWF's freezing drizzle, it covered far more
+	// than GFS's categorical freezing rain.)
+	if (getNumberOfGribRecords (SFC_PTYPE) > 0 && getNumberOfGribRecords (SNOW_CATEG) == 0)
 	{
-		bool doSnow = getNumberOfGribRecords (SNOW_CATEG) == 0;
-		bool doFrz = getNumberOfGribRecords (FRZRAIN_CATEG) == 0;
 		for (long date : setAllDates)
 		{
 			GribRecord *pt = getRecord (SFC_PTYPE, date);
 			if (pt == nullptr)
 				continue;
-			GribRecord *snow = doSnow ? newRecordLike (pt, SNOW_CATEG) : nullptr;
-			GribRecord *frz = doFrz ? newRecordLike (pt, FRZRAIN_CATEG) : nullptr;
+			GribRecord *snow = newRecordLike (pt, SNOW_CATEG);
 			for (int i=0; i<pt->getNi(); i++)
 				for (int j=0; j<pt->getNj(); j++) {
 					double v = pt->getValue (i, j);
 					if (!GribDataIsDef(v))
 						continue;
 					int code = (int) lround (v);
-					if (snow) snow->setValue (i, j, (code == 5 || code == 6 || code == 7) ? 1 : 0);
-					if (frz) frz->setValue (i, j, (code == 3 || code == 12) ? 1 : 0);
+					snow->setValue (i, j, (code == 5 || code == 6 || code == 7) ? 1 : 0);
 				}
-			if (snow) storeRecordInMap (snow);
-			if (frz) storeRecordInMap (frz);
+			storeRecordInMap (snow);
 		}
 	}
 }

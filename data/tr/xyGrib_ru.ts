@@ -575,7 +575,7 @@
     <message>
         <location filename="../../src/DataQString.cpp" line="218"/>
         <source>Frozen rain possible</source>
-        <translation>Град (вероятность)</translation>
+        <translation>Ледяной дождь (вероятность)</translation>
     </message>
     <message>
         <location filename="../../src/DataQString.cpp" line="219"/>
@@ -1173,7 +1173,7 @@
     <message>
         <location filename="../../src/DialogLoadGRIB.cpp" line="1571"/>
         <source>Frozen rain (rainfall possible)</source>
-        <translation>Град (возможность ливней)</translation>
+        <translation>Ледяной дождь (возможен)</translation>
     </message>
     <message>
         <location filename="../../src/DialogLoadGRIB.cpp" line="1573"/>
@@ -1563,7 +1563,7 @@
     <message>
         <location filename="../../src/MeteotableOptionsDialog.cpp" line="267"/>
         <source>Frozen rain possible</source>
-        <translation>Град (вероятность)</translation>
+        <translation>Ледяной дождь (вероятность)</translation>
     </message>
     <message>
         <location filename="../../src/MeteotableOptionsDialog.cpp" line="268"/>
@@ -2932,7 +2932,7 @@
     <message>
         <location filename="../../src/MenuBar.cpp" line="121"/>
         <source>Frozen rain (rainfall possible)</source>
-        <translation>Град (возможность ливней)</translation>
+        <translation>Ледяной дождь (возможен)</translation>
     </message>
     <message>
         <location filename="../../src/MenuBar.cpp" line="360"/>
@@ -4161,7 +4161,7 @@ Point outside GRIB area.</source>
     <message>
         <location filename="../../src/MeteoTableWidget.cpp" line="873"/>
         <source>Frozen rain possible</source>
-        <translation>Град (вероятность)</translation>
+        <translation>Ледяной дождь (вероятность)</translation>
     </message>
     <message>
         <location filename="../../src/MeteoTableWidget.cpp" line="876"/>

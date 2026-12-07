@@ -675,8 +675,9 @@ void DialogLoadGRIB::slotAtmModelSettings()
         // Straight from ECMWF open data (EcmwfProvider): IFS at 0.25 or
         // 0.1 deg, every 3 h to +144 h then every 6 h to +360 h, runs every
         // 6 hours (06 and 18 UTC to +144 h), all pressure levels. Snow depth,
-        // snow / freezing rain and the 0 deg C isotherm are computed from
-        // other fields (GribReader::computeMissingData).
+        // the snow category and the 0 deg C isotherm are computed from other
+        // fields (GribReader::computeMissingData). No freezing rain: IFS has
+        // no such field.
         if (!Util::getSetting("useLegacyProxyServer", false).toBool())
         {
             cbResolution->clear();
@@ -704,12 +705,12 @@ void DialogLoadGRIB::slotAtmModelSettings()
 
             for (QCheckBox *c : { chkWind, chkGUSTsfc, chkPressure, chkTemp, chkCAPEsfc,
                                   chkCloud, chkHumid, chkRain, chkIsotherm0, chkSnowDepth,
-                                  chkSnowCateg, chkFrzRainCateg,
+                                  chkSnowCateg,
                                   chkAltitude200, chkAltitude300, chkAltitude400, chkAltitude500,
                                   chkAltitude600, chkAltitude700, chkAltitude850, chkAltitude925,
                                   chkAltitude_All, chkAltitude_SkewT })
                 c->setEnabled(true);
-            for (QCheckBox *c : { chkCINsfc, chkReflectivity }) {
+            for (QCheckBox *c : { chkCINsfc, chkReflectivity, chkFrzRainCateg }) {
                 c->setEnabled(false);
                 c->setChecked(false);
             }
