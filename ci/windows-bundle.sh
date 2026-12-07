@@ -52,6 +52,17 @@ for pass in 1 2 3 4 5 6; do
     [ "$new" -eq 0 ] && break
 done
 
+# HTTPS (DWD, NOAA, ECMWF downloads): Qt 5 either links OpenSSL or loads it
+# at run time by a fixed DLL name, which the ldd sweep would not see. Only
+# the first is covered by this bundle, so check that Qt5Network imports it.
+echo "== Qt5Network.dll imports:"
+objdump -p "$DIST/Qt5Network.dll" | awk '/DLL Name/ {print "   " $3}'
+objdump -p "$DIST/Qt5Network.dll" | grep -qiE 'DLL Name: *libssl' \
+    || { echo "Qt5Network does not link OpenSSL: HTTPS would need OpenSSL DLLs by name"; exit 1; }
+for f in $(objdump -p "$DIST/Qt5Network.dll" | awk '/DLL Name: *lib(ssl|crypto)/ {print $3}'); do
+    [ -f "$DIST/$f" ] || { echo "missing $f"; exit 1; }
+done
+
 echo "== bundle:"; find "$DIST" -maxdepth 2 -iname '*.dll' | sed "s|$DIST/||" | sort | tr '\n' ' '; echo
 (cd "$OUT" && rm -f "$NAME.zip" && zip -qr "$NAME.zip" "$NAME")
 ls -l "$OUT/$NAME.zip"
