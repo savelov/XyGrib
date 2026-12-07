@@ -8,7 +8,7 @@
 # data/maps + data/gis next to its executable and one or two levels up
 # (Settings::initializeGribFilesDir), so usr/data is found from usr/bin.
 #
-# Build on the oldest distribution you want to support (CI: Ubuntu 22.04):
+# Build on the oldest distribution you want to support (CI: Ubuntu 24.04):
 # the AppImage needs a glibc at least as new as the one it was built with.
 set -euo pipefail
 
