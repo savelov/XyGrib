@@ -120,7 +120,6 @@ jobs:
 
       - name: HTTPS check
         shell: pwsh
-        continue-on-error: true     # diagnostic for now
         run: |
           $dir = Get-ChildItem dist -Directory | Select-Object -First 1
           $env:PATH = "C:\Windows\System32;C:\Windows"

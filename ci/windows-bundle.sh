@@ -40,6 +40,22 @@ mkdir -p "$DIST/imageformats"
 cp "$PLUG"/imageformats/q{gif,ico,jpeg}.dll "$DIST/imageformats/" 2>/dev/null || true
 [ -f "$DIST/platforms/qwindows.dll" ] || { echo "qwindows.dll is required"; exit 1; }
 
+# HTTPS (DWD, NOAA, ECMWF downloads): Qt 5 either links OpenSSL or loads it
+# at run time by a fixed DLL name, which the ldd sweep would not see.
+NETDLL="$P/bin/Qt5Network.dll"
+echo "== Qt5Network.dll imports:"
+objdump -p "$NETDLL" | awk '/DLL Name/ {print "   " $3}'
+echo "== OpenSSL names in Qt5Network.dll (loaded at run time if not imported):"
+strings -n 6 "$NETDLL" | grep -iE '^lib(ssl|crypto)|ssleay|libeay' | sort -u | sed 's/^/   /'
+# MSYS2's Qt 5 loads OpenSSL at run time by name (libssl-4-x64 and
+# libcrypto-4-x64 with OpenSSL 4): bundle exactly those, whatever else
+# happens to need OpenSSL.
+for n in $(strings -n 6 "$NETDLL" | grep -iE '^lib(ssl|crypto)-[0-9]' | sort -u); do
+    [ -f "$P/bin/$n.dll" ] || { echo "Qt5Network wants $n.dll, not in $P/bin"; exit 1; }
+    cp -n "$P/bin/$n.dll" "$DIST/"
+    echo "   bundled $n.dll"
+done
+
 # DLLs from the MSYS2 prefix, transitively
 for pass in 1 2 3 4 5 6; do
     new=0
@@ -51,16 +67,6 @@ for pass in 1 2 3 4 5 6; do
              done | sort -u)
     [ "$new" -eq 0 ] && break
 done
-
-# HTTPS (DWD, NOAA, ECMWF downloads): Qt 5 either links OpenSSL or loads it
-# at run time by a fixed DLL name, which the ldd sweep would not see. Only
-# the first is covered by this bundle, so check that Qt5Network imports it.
-echo "== Qt5Network.dll imports:"
-objdump -p "$DIST/Qt5Network.dll" | awk '/DLL Name/ {print "   " $3}'
-echo "== OpenSSL names in Qt5Network.dll (loaded at run time if not imported):"
-strings -n 6 "$DIST/Qt5Network.dll" | grep -iE '^lib(ssl|crypto)|ssleay|libeay' | sort -u | sed 's/^/   /'
-echo "== OpenSSL DLLs available in $P/bin:"
-ls "$P/bin" | grep -iE '^lib(ssl|crypto)' | sed 's/^/   /'
 
 echo "== bundle:"; find "$DIST" -maxdepth 2 -iname '*.dll' | sed "s|$DIST/||" | sort | tr '\n' ' '; echo
 (cd "$OUT" && rm -f "$NAME.zip" && zip -qr "$NAME.zip" "$NAME")

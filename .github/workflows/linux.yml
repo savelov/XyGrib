@@ -76,6 +76,17 @@ jobs:
                  find / -name xygrib.ini 2>/dev/null -exec grep -H appDataDir {} \; ; exit 1; }
           echo "OK: started and found its data"
 
+      # HTTPS from the packaged Qt (XyGrib downloads GRIBs over https). Ubuntu's
+      # Qt 5 loads the system OpenSSL 3 at run time, as it will on the user's
+      # machine; the test program uses the Qt libraries inside the AppImage.
+      - name: HTTPS check
+        run: |
+          cmake -S ci/ssltest -B ssltest-build -G Ninja
+          cmake --build ssltest-build
+          LD_LIBRARY_PATH=$PWD/AppDir/usr/lib ssltest-build/ssltest
+          ldd ssltest-build/ssltest | grep -q "AppDir/usr/lib/libQt5Network" \
+            || { echo "the check did not use the bundled Qt"; exit 1; }
+
       - uses: actions/upload-artifact@v4
         with:
           name: XyGrib-linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}

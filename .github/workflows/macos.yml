@@ -66,6 +66,23 @@ jobs:
             || { echo "data directory not found inside the bundle"; grep -rh appDataDir "$HOME" || true; exit 1; }
           echo "OK: started and found its data"
 
+      # HTTPS from the bundled Qt (XyGrib downloads GRIBs over https): what
+      # QtNetwork uses for TLS, then a real request with the app's frameworks.
+      - name: HTTPS check
+        run: |
+          set -e
+          NET=dist/XyGrib.app/Contents/Frameworks/QtNetwork.framework/Versions/5/QtNetwork
+          echo "QtNetwork links:"; otool -L "$NET" | sed 1d
+          echo "OpenSSL names inside:"; strings "$NET" | grep -iE 'libssl|libcrypto|SecureTransport' | sort -u | head || true
+          cmake -S ci/ssltest -B ssltest-build -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix qt@5)"
+          cmake --build ssltest-build
+          DYLD_PRINT_LIBRARIES=1 DYLD_FRAMEWORK_PATH=$PWD/dist/XyGrib.app/Contents/Frameworks \
+            ssltest-build/ssltest 2> dyld.log
+          grep -E "QtNetwork|ssl|crypto" dyld.log || true
+          grep -q "XyGrib.app/Contents/Frameworks/QtNetwork" dyld.log \
+            || { echo "the check did not use the bundled Qt"; exit 1; }
+
       # One file: GitHub's artifact zip would break the symlinks and the
       # signature of a bare .app.
       - uses: actions/upload-artifact@v4
