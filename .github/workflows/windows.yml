@@ -36,14 +36,37 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # On the ARM64 image the MSYS2 keyring is older than the key that now
+      # signs the package databases ("unknown trust"), so setup-msys2 only
+      # installs MSYS2 there and the next step updates the keyring first.
       - uses: msys2/setup-msys2@v2
         with:
           msystem: ${{ matrix.msystem }}
-          update: true
+          update: ${{ matrix.arch == 'x64' }}
           install: zip
           pacboy: >-
-            cc:p cmake:p ninja:p qt5-base:p proj:p libnova:p openjpeg2:p
-            libpng:p zlib:p bzip2:p libaec:p
+            ${{ matrix.arch == 'x64' && 'cc:p cmake:p ninja:p qt5-base:p proj:p libnova:p
+            openjpeg2:p libpng:p zlib:p bzip2:p libaec:p' || '' }}
+
+      # New msys2-keyring with database signatures not enforced for this one
+      # sync, package signatures still required: the keyring package is
+      # verified by a key the old keyring already trusts. Then the normal
+      # signature policy again for the update and the packages.
+      - name: Update the MSYS2 keyring and install the packages (ARM64)
+        if: matrix.arch == 'arm64'
+        run: |
+          set -e
+          cp /etc/pacman.conf /tmp/pacman.conf.orig
+          sed -i 's/^SigLevel *=.*/SigLevel = PackageRequired DatabaseNever/' /etc/pacman.conf
+          pacman -Sy --noconfirm msys2-keyring
+          cp /tmp/pacman.conf.orig /etc/pacman.conf
+          pacman-key --populate msys2
+          pacman -Syy --noconfirm
+          pkgs=""
+          for p in cc cmake ninja qt5-base proj libnova openjpeg2 libpng zlib bzip2 libaec; do
+            pkgs="$pkgs ${MINGW_PACKAGE_PREFIX}-$p"
+          done
+          pacman -S --needed --noconfirm $pkgs
 
       # The Windows branch of CMakeLists.txt looks for static libproj.a,
       # libbz2.a, libz.a and libpng.a (a hand-made static build); with MSYS2
