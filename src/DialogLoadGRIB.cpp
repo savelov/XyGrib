@@ -240,8 +240,14 @@ void DialogLoadGRIB::slotGribDataReceived (QByteArray *content, QString fileName
 	savedFileName = "";
 //    QFileInfo fi (fileName + ".bz2");
     QFileInfo fi (fileName);
+    // The providers name the file after model and run (gfs_20261207_12z.grb2):
+    // a second download of the same run would overwrite the first, so the
+    // name offered gets a counter when the file exists (..._12z_2.grb2).
+    QString offered = path + fi.fileName();
+    for (int n = 2; QFileInfo::exists(offered) && n < 1000; n++)
+        offered = path + fi.completeBaseName() + QString("_%1.").arg(n) + fi.suffix();
     fileName = Util::getSaveFileName (nullptr,
-                 tr("Save GRIB file"), path+fi.fileName());
+                 tr("Save GRIB file"), offered);
 	if (fileName != "")
     {
         QFile saveFile (fileName);
