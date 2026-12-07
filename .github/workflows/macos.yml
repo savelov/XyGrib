@@ -1,0 +1,75 @@
+name: macos
+
+# XyGrib.app in a .dmg for Apple silicon Macs, built with Homebrew's Qt 5.
+# Homebrew bottles target the runner's macOS, so the app needs macOS 14 or
+# later. Intel Macs: Homebrew has qt@5 bottles only for macOS 14 on Intel,
+# and GitHub has no free Intel macOS 14 runner any more.
+#
+# Homebrew disables qt@5 on 2027-05-19 (Qt 5 is out of support): after that
+# this job needs Qt 5 from elsewhere, or XyGrib ported to Qt 6.
+
+on:
+  push:
+    branches: ['**']      # tags go through release.yml, which calls this
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: macos-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: macos-14
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the build dependencies
+        run: |
+          brew update -q
+          brew install qt@5 proj libnova openjpeg libpng libaec ninja
+
+      - name: Build
+        run: |
+          BREW=$(brew --prefix)
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGEN_TRANSLATIONS=OFF \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix qt@5);$BREW" \
+            -DLIBNOVA_LIBRARY="$(brew --prefix libnova)/lib/libnova.dylib" \
+            -DLIBNOVA_INCLUDE_DIR="$(brew --prefix libnova)/include" \
+            -DOPENJPEG_LIBRARIES="$(brew --prefix openjpeg)/lib/libopenjp2.dylib" \
+            -DOPENJPEG_INCLUDE_DIR="$(ls -d "$(brew --prefix openjpeg)"/include/openjpeg-*)"
+          cmake --build build
+
+      - name: Bundle into a .dmg
+        run: ci/macos-bundle.sh build dist
+
+      # Does it start, and does it find its maps inside the bundle?
+      - name: Smoke test
+        run: |
+          set -e
+          export HOME=$(mktemp -d)
+          app=$(cd dist && pwd)/XyGrib.app
+          cd "$(mktemp -d)"     # not the checkout, which has a data/ of its own
+          "$app/Contents/MacOS/XyGrib" -Ini:appLanguage=en > run.log 2>&1 &
+          pid=$!
+          sleep 25
+          if ! kill -0 $pid 2>/dev/null; then
+            wait $pid; rc=$?; cat run.log
+            echo "XyGrib exited early with code $rc"; exit 1
+          fi
+          kill $pid || true
+          cat run.log
+          grep -rh "appDataDir=" "$HOME" | grep -q "XyGrib.app/Contents/Resources" \
+            || { echo "data directory not found inside the bundle"; grep -rh appDataDir "$HOME" || true; exit 1; }
+          echo "OK: started and found its data"
+
+      # One file: GitHub's artifact zip would break the symlinks and the
+      # signature of a bare .app.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XyGrib-macos-arm64
+          path: dist/*.dmg
+          if-no-files-found: error
+          retention-days: 7

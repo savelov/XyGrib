@@ -577,7 +577,9 @@ bool Settings::findAppDataDir ()
                       << QDir::current().absolutePath() + "/../.."
                       << QCoreApplication::applicationDirPath()
                       << QCoreApplication::applicationDirPath() + "/.."
-                      << QCoreApplication::applicationDirPath() + "/../..";
+                      << QCoreApplication::applicationDirPath() + "/../.."
+                      // macOS app bundle: XyGrib.app/Contents/Resources/data
+                      << QCoreApplication::applicationDirPath() + "/../Resources";
 
         foreach (const QString &candPath, candidateDirs) {
             QDir maps(candPath + "/data/maps");

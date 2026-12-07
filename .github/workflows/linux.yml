@@ -1,0 +1,78 @@
+name: linux
+
+# XyGrib as an AppImage for x86_64 and arm64 Linux. The AppImage carries Qt
+# and every non-system library, so one file runs on most distributions; it is
+# built on Ubuntu 22.04 because it needs a glibc at least as new as the build
+# machine's. Packaging: ci/linux-appimage.sh.
+
+on:
+  push:
+    branches: ['**']      # tags go through release.yml, which calls this
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: linux-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  appimage:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build qtbase5-dev \
+            libproj-dev libnova-dev libopenjp2-7-dev libpng-dev libbz2-dev \
+            zlib1g-dev libaec-dev xvfb xauth file
+
+      # On ARM64 Linux a plain char is unsigned; on x86 (and on ARM64 macOS
+      # and Windows) it is signed. The GRIB readers are old byte-level code
+      # written and tested on x86, so keep x86's choice there.
+      - name: Build
+        run: |
+          FLAGS=""
+          [ "$(uname -m)" = aarch64 ] && FLAGS="-fsigned-char"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGEN_TRANSLATIONS=OFF \
+            -DCMAKE_C_FLAGS="$FLAGS" -DCMAKE_CXX_FLAGS="$FLAGS"
+          cmake --build build
+
+      - name: Package the AppImage
+        run: ci/linux-appimage.sh build dist
+
+      # Does it start, and does it find its maps? A clean HOME and an empty
+      # working directory, so the data can only come from inside the AppImage.
+      - name: Smoke test
+        run: |
+          set -e
+          export HOME=$(mktemp -d) APPIMAGE_EXTRACT_AND_RUN=1
+          app=$(realpath dist/*.AppImage)
+          # from an empty directory: XyGrib also looks for data/ in the current
+          # directory, and the checkout has one
+          cd "$(mktemp -d)"
+          set +e
+          timeout 25 xvfb-run -a "$app" -Ini:appLanguage=en > run.log 2>&1
+          rc=$?
+          set -e
+          cat run.log
+          # 124 = still running when timeout stopped it, which is the goal
+          [ "$rc" -eq 124 ] || { echo "XyGrib exited early with code $rc"; exit 1; }
+          grep -rh "appDataDir=" "$HOME" | grep -q "/usr$" \
+            || { echo "data directory not found inside the AppImage"; exit 1; }
+          echo "OK: started and found its data"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XyGrib-linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}
+          path: dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,94 @@
+name: windows
+
+# XyGrib for Windows x64 (MSYS2 UCRT64, gcc) and Windows on ARM64 (MSYS2
+# CLANGARM64, clang, on GitHub's free windows-11-arm runner for public
+# repositories). Each produces a zip: unpack and run XyGrib.exe.
+# Packaging: ci/windows-bundle.sh.
+
+on:
+  push:
+    branches: ['**']      # tags go through release.yml, which calls this
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: windows-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  msys2:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+            msystem: UCRT64
+          - arch: arm64
+            runner: windows-11-arm
+            msystem: CLANGARM64
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          install: zip
+          pacboy: >-
+            cc:p cmake:p ninja:p qt5-base:p proj:p libnova:p openjpeg2:p
+            libpng:p zlib:p bzip2:p libaec:p
+
+      # The Windows branch of CMakeLists.txt looks for static libproj.a,
+      # libbz2.a, libz.a and libpng.a (a hand-made static build); with MSYS2
+      # the shared libraries are used, so the import libraries are named here.
+      - name: Build
+        run: |
+          set -e
+          P=$MINGW_PREFIX
+          lib() { for f in "$@"; do [ -f "$P/lib/$f" ] && { echo "$P/lib/$f"; return; }; done; echo "missing: $*" >&2; exit 1; }
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGEN_TRANSLATIONS=OFF \
+            -DPROJ_LIBRARIES="$(lib libproj.dll.a)"       -DPROJ_INCLUDE_DIRS="$P/include" \
+            -DBZIP2_LIBRARIES="$(lib libbz2.dll.a)"       -DBZIP2_INCLUDE_DIR="$P/include" \
+            -DZLIB_LIBRARIES="$(lib libz.dll.a)"          -DZLIB_INCLUDE_DIR="$P/include" \
+            -DPNG_LIBRARIES="$(lib libpng.dll.a libpng16.dll.a)" -DPNG_INCLUDE_DIR="$P/include" \
+            -DLIBNOVA_LIBRARY="$(lib libnova.dll.a libnova.a)" -DLIBNOVA_INCLUDE_DIR="$P/include" \
+            -DOPENJPEG_LIBRARIES="$(lib libopenjp2.dll.a)" \
+            -DOPENJPEG_INCLUDE_DIR="$(ls -d $P/include/openjpeg-* | head -1)"
+          cmake --build build
+
+      - name: Bundle into a zip
+        run: ci/windows-bundle.sh build dist ${{ matrix.arch }}
+
+      # Start it from a PATH that has only Windows itself, so a DLL that was
+      # not bundled makes it fail here, not on the user's PC. Then check that
+      # it found the data folder next to the exe.
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $dir = Get-ChildItem dist -Directory | Select-Object -First 1
+          $env:PATH = "C:\Windows\System32;C:\Windows"
+          # working directory: not the checkout, which has a data\ of its own
+          $p = Start-Process -FilePath "$($dir.FullName)\XyGrib.exe" -ArgumentList "-Ini:appLanguage=en" `
+                             -WorkingDirectory $env:RUNNER_TEMP -PassThru
+          Start-Sleep -Seconds 25
+          if ($p.HasExited) { throw "XyGrib exited early with code $($p.ExitCode)" }
+          Stop-Process -Id $p.Id -Force
+          # settings: QStandardPaths::ConfigLocation = %LOCALAPPDATA%[\XyGrib]\xygrib.ini
+          $hit = Get-ChildItem -Path $env:LOCALAPPDATA -Filter xygrib.ini -Recurse -Depth 2 -File -ErrorAction SilentlyContinue |
+                 Select-String -Pattern "appDataDir=" -SimpleMatch | Select-Object -First 1
+          if (-not $hit) { throw "no appDataDir in xygrib.ini: data folder not found" }
+          Write-Host "OK: started and found its data: $($hit.Line)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XyGrib-windows-${{ matrix.arch }}
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 7
