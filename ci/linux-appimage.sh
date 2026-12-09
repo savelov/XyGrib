@@ -60,9 +60,20 @@ export LDAI_OUTPUT="$OUT/XyGrib-$VERSION-linux-$ARCH.AppImage"
 export PATH="$TOOLS:$PATH"
 ln -sf "$TOOLS/linuxdeploy-plugin-qt-$ARCH.AppImage" "$TOOLS/linuxdeploy-plugin-qt"
 
+# OpenSSL stays the host's: Qt 5 loads libssl.so.3 at run time with dlopen,
+# so it is never bundled, but libcrypto.so.3 would be (libssh and libsasl2
+# need it). A bundled libcrypto 3.0 next to a newer host libssl 3.x (e.g.
+# Ubuntu 26.04, OpenSSL 3.5) fails to load ("version OPENSSL_3.x not found")
+# and every download ends in "TLS initialization failed". OpenSSL 3 is
+# ABI-stable and every distribution with a new enough glibc has it.
 "$TOOLS/linuxdeploy-$ARCH.AppImage" --appdir "$APPDIR" \
     --desktop-file "$APPDIR/usr/share/applications/xygrib.desktop" \
     --icon-file "$APPDIR/usr/share/icons/hicolor/32x32/apps/xygrib.png" \
+    --exclude-library 'libssl.so*' --exclude-library 'libcrypto.so*' \
     --plugin qt --output appimage
+
+if ls "$APPDIR"/usr/lib | grep -E '^lib(ssl|crypto)\.so'; then
+    echo "OpenSSL must not be bundled (see above)"; exit 1
+fi
 
 ls -l "$LDAI_OUTPUT"
