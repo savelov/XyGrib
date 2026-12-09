@@ -55,6 +55,28 @@ EOF
 
 # qmake tells the Qt plugin where Qt lives
 export QMAKE=${QMAKE:-$(command -v qmake || echo /usr/lib/qt5/bin/qmake)}
+
+# Native Wayland: ship Qt's Wayland platform plugins (qtwayland5 at build
+# time; the Qt plugin then also brings the shell-integration and decoration
+# plugins they load) and prefer Wayland in a Wayland session, falling back
+# to X11/XWayland where Wayland does not work. QT_QPA_PLATFORM set by the
+# user still wins.
+export EXTRA_PLATFORM_PLUGINS="libqwayland-egl.so;libqwayland-generic.so"
+# The Qt plugin skips the client buffer integration; without it Qt warns
+# "Failed to load client buffer integration: wayland-egl" and cannot use
+# EGL surfaces. Its dependencies are all in the bundle already.
+QTPLUGINS=$("$QMAKE" -query QT_INSTALL_PLUGINS 2>/dev/null || true)
+QTPLUGINS=${QTPLUGINS:-$(dirname "$(dirname "$(command -v qmake || echo /usr/lib/qt5/bin/qmake)")")/plugins}
+mkdir -p "$APPDIR/usr/plugins/wayland-graphics-integration-client"
+cp "$QTPLUGINS/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so" \
+   "$APPDIR/usr/plugins/wayland-graphics-integration-client/"
+mkdir -p "$APPDIR/apprun-hooks"
+cat > "$APPDIR/apprun-hooks/xygrib-wayland.sh" <<'HOOK'
+if [ -z "$QT_QPA_PLATFORM" ] && [ -n "$WAYLAND_DISPLAY" ]; then
+    export QT_QPA_PLATFORM="wayland;xcb"
+fi
+HOOK
+
 export APPIMAGE_EXTRACT_AND_RUN=1           # no FUSE on CI runners / containers
 export LDAI_OUTPUT="$OUT/XyGrib-$VERSION-linux-$ARCH.AppImage"
 export PATH="$TOOLS:$PATH"
@@ -70,6 +92,7 @@ ln -sf "$TOOLS/linuxdeploy-plugin-qt-$ARCH.AppImage" "$TOOLS/linuxdeploy-plugin-
     --desktop-file "$APPDIR/usr/share/applications/xygrib.desktop" \
     --icon-file "$APPDIR/usr/share/icons/hicolor/32x32/apps/xygrib.png" \
     --exclude-library 'libssl.so*' --exclude-library 'libcrypto.so*' \
+    --deploy-deps-only "$APPDIR/usr/plugins/wayland-graphics-integration-client" \
     --plugin qt --output appimage
 
 if ls "$APPDIR"/usr/lib | grep -E '^lib(ssl|crypto)\.so'; then
