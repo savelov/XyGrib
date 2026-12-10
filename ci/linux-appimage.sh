@@ -30,6 +30,13 @@ for t in linuxdeploy linuxdeploy-plugin-qt; do
         chmod +x "$f"
     fi
 done
+# appimagetool is used to re-pack after we strip OpenSSL from the AppDir
+f="$TOOLS/appimagetool-$ARCH.AppImage"
+if [ ! -x "$f" ]; then
+    curl -fsSL -o "$f" \
+        "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-$ARCH.AppImage"
+    chmod +x "$f"
+fi
 
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" \
@@ -102,19 +109,27 @@ ln -sf "$TOOLS/linuxdeploy-plugin-qt-$ARCH.AppImage" "$TOOLS/linuxdeploy-plugin-
 # Ubuntu 26.04, OpenSSL 3.5) fails to load ("version OPENSSL_3.x not found")
 # and every download ends in "TLS initialization failed". OpenSSL 3 is
 # ABI-stable and every distribution with a new enough glibc has it.
+# Deploy into AppDir only (no AppImage yet). --exclude-library is best-effort;
+# the Qt plugin / libssh still often pull libcrypto.so.3 in.
 "$TOOLS/linuxdeploy-$ARCH.AppImage" --appdir "$APPDIR" \
     --desktop-file "$APPDIR/usr/share/applications/xygrib.desktop" \
     --icon-file "$APPDIR/usr/share/icons/hicolor/32x32/apps/xygrib.png" \
     --exclude-library 'libssl.so*' --exclude-library 'libcrypto.so*' \
     --deploy-deps-only "$APPDIR/usr/plugins/wayland-graphics-integration-client" \
     --deploy-deps-only "$APPDIR/usr/plugins/tls" \
-    --plugin qt --output appimage
+    --plugin qt
 
-# Ensure OpenSSL is never bundled (Qt6/plugin may still pull libcrypto despite exclude)
+# OpenSSL must stay the host's. A bundled libcrypto.so.3 (from the build host)
+# next to a newer host libssl.so.3 fails to load ("version OPENSSL_3.x not found")
+# and every download ends in "TLS initialization failed".
 rm -f "$APPDIR"/usr/lib/libssl.so* "$APPDIR"/usr/lib/libcrypto.so* || true
-
 if ls "$APPDIR"/usr/lib 2>/dev/null | grep -E '^lib(ssl|crypto)\.so'; then
     echo "OpenSSL must not be bundled (see above)"; exit 1
 fi
+
+# Now pack the cleaned AppDir into the final AppImage
+export ARCH
+"$TOOLS/appimagetool-$ARCH.AppImage" "$APPDIR" "$LDAI_OUTPUT"
+chmod +x "$LDAI_OUTPUT"
 
 ls -l "$LDAI_OUTPUT"
