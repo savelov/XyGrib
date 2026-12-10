@@ -55,14 +55,49 @@ EOF
 
 # qmake tells the Qt plugin where Qt lives
 export QMAKE=${QMAKE:-$(command -v qmake6 || echo /usr/lib/qt6/bin/qmake6)}
+
+# Native Wayland: ship Qt's Wayland platform plugins (qt6-wayland at build
+# time; the Qt plugin then also brings the shell-integration and decoration
+# plugins they load) and prefer Wayland in a Wayland session, falling back
+# to X11/XWayland where Wayland does not work. QT_QPA_PLATFORM set by the
+# user still wins.
+export EXTRA_PLATFORM_PLUGINS="libqwayland-egl.so;libqwayland-generic.so"
+# The Qt plugin skips the client buffer integration; without it Qt warns
+# "Failed to load client buffer integration: wayland-egl" and cannot use
+# EGL surfaces. Its dependencies are all in the bundle already.
+QTPLUGINS=$("$QMAKE" -query QT_INSTALL_PLUGINS 2>/dev/null || true)
+QTPLUGINS=${QTPLUGINS:-$(dirname "$(dirname "$(command -v qmake6 || echo /usr/lib/qt6/bin/qmake6)")")/plugins}
+mkdir -p "$APPDIR/usr/plugins/wayland-graphics-integration-client"
+cp "$QTPLUGINS/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so" \
+   "$APPDIR/usr/plugins/wayland-graphics-integration-client/"
+mkdir -p "$APPDIR/apprun-hooks"
+cat > "$APPDIR/apprun-hooks/xygrib-wayland.sh" <<'HOOK'
+if [ -z "$QT_QPA_PLATFORM" ] && [ -n "$WAYLAND_DISPLAY" ]; then
+    export QT_QPA_PLATFORM="wayland;xcb"
+fi
+HOOK
+
+
 export APPIMAGE_EXTRACT_AND_RUN=1           # no FUSE on CI runners / containers
 export LDAI_OUTPUT="$OUT/XyGrib-$VERSION-linux-$ARCH.AppImage"
 export PATH="$TOOLS:$PATH"
 ln -sf "$TOOLS/linuxdeploy-plugin-qt-$ARCH.AppImage" "$TOOLS/linuxdeploy-plugin-qt"
 
+# OpenSSL stays the host's: Qt loads libssl.so.3 at run time with dlopen,
+# so it is never bundled, but libcrypto.so.3 would be (libssh and libsasl2
+# need it). A bundled libcrypto 3.0 next to a newer host libssl 3.x (e.g.
+# Ubuntu 26.04, OpenSSL 3.5) fails to load ("version OPENSSL_3.x not found")
+# and every download ends in "TLS initialization failed". OpenSSL 3 is
+# ABI-stable and every distribution with a new enough glibc has it.
 "$TOOLS/linuxdeploy-$ARCH.AppImage" --appdir "$APPDIR" \
     --desktop-file "$APPDIR/usr/share/applications/xygrib.desktop" \
     --icon-file "$APPDIR/usr/share/icons/hicolor/32x32/apps/xygrib.png" \
+    --exclude-library 'libssl.so*' --exclude-library 'libcrypto.so*' \
+    --deploy-deps-only "$APPDIR/usr/plugins/wayland-graphics-integration-client" \
     --plugin qt --output appimage
+
+if ls "$APPDIR"/usr/lib | grep -E '^lib(ssl|crypto)\.so'; then
+    echo "OpenSSL must not be bundled (see above)"; exit 1
+fi
 
 ls -l "$LDAI_OUTPUT"

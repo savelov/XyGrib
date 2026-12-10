@@ -32,7 +32,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build qt6-base-dev qt6-5compat-dev \
+            build-essential cmake ninja-build qt6-base-dev qt6-5compat-dev qt6-wayland \
             libproj-dev libnova-dev libopenjp2-7-dev libpng-dev libbz2-dev \
             zlib1g-dev libaec-dev xvfb xauth file
 
@@ -77,6 +77,33 @@ jobs:
                  find / -name xygrib.ini 2>/dev/null -exec grep -H appDataDir {} \; ; exit 1; }
           echo "OK: started and found its data"
 
+      # Native Wayland: no X server at all, only a headless Weston. The
+      # AppImage must pick its bundled Wayland plugin by itself (AppRun hook).
+      - name: Wayland smoke test
+        run: |
+          set -e
+          sudo apt-get install -y -qq --no-install-recommends weston >/dev/null
+          export HOME=$(mktemp -d) APPIMAGE_EXTRACT_AND_RUN=1
+          export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share \
+                 XDG_CACHE_HOME=$HOME/.cache
+          export XDG_RUNTIME_DIR=$(mktemp -d) && chmod 700 "$XDG_RUNTIME_DIR"
+          weston --backend=headless-backend.so --socket=wl-ci --idle-time=0 &
+          for i in $(seq 20); do [ -S "$XDG_RUNTIME_DIR/wl-ci" ] && break; sleep 0.5; done
+          export WAYLAND_DISPLAY=wl-ci QT_LOGGING_RULES="qt.qpa.wayland=true"
+          unset DISPLAY QT_QPA_PLATFORM
+          app=$(realpath dist/*.AppImage)
+          cd "$(mktemp -d)"
+          set +e
+          timeout 20 "$app" -Ini:appLanguage=en > run.log 2>&1
+          rc=$?
+          set -e
+          kill %1 || true
+          cat run.log
+          [ "$rc" -eq 124 ] || { echo "XyGrib exited early with code $rc"; exit 1; }
+          grep -q "xdg-shell\|xdg_toplevel" run.log \
+            || { echo "XyGrib did not run as a Wayland client"; exit 1; }
+          echo "OK: runs natively on Wayland"
+
       # HTTPS from the packaged Qt (XyGrib downloads GRIBs over https). Ubuntu's
       # Qt 5 loads the system OpenSSL 3 at run time, as it will on the user's
       # machine; the test program uses the Qt libraries inside the AppImage.
@@ -88,6 +115,24 @@ jobs:
           ssltest-build/ssltest
           ldd ssltest-build/ssltest | grep -q "AppDir/usr/lib/libQt6Network" \
             || { echo "the check did not use the bundled Qt"; exit 1; }
+
+      # The same check on newer distributions, whose OpenSSL is newer than
+      # the build host's: the bundle must use their libssl and libcrypto
+      # together (a bundled libcrypto 3.0 broke TLS on Ubuntu 26.04). The
+      # images are minimal, so add the few desktop libraries an AppImage
+      # leaves to the host by design (libcom_err, glib).
+      - name: HTTPS check on other distributions
+        run: |
+          for img in ubuntu:26.04 debian:13 fedora:latest; do
+            echo "::group::$img"
+            case $img in
+              fedora*) setup="dnf -y -q install openssl-libs ca-certificates libstdc++ libcom_err glib2 >/dev/null" ;;
+              *)       setup="apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssl ca-certificates libcom-err2 libglib2.0-0t64 >/dev/null" ;;
+            esac
+            docker run --rm -v "$PWD:/w" "$img" bash -c \
+              "$setup && export LD_LIBRARY_PATH=/w/AppDir/usr/lib && { ldd /w/ssltest-build/ssltest | grep 'not found' || true; } && /w/ssltest-build/ssltest"
+            echo "::endgroup::"
+          done
 
       - uses: actions/upload-artifact@v4
         with:
