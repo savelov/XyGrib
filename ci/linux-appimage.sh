@@ -70,6 +70,19 @@ QTPLUGINS=${QTPLUGINS:-$(dirname "$(dirname "$(command -v qmake6 || echo /usr/li
 mkdir -p "$APPDIR/usr/plugins/wayland-graphics-integration-client"
 cp "$QTPLUGINS/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so" \
    "$APPDIR/usr/plugins/wayland-graphics-integration-client/"
+
+# TLS backend: Qt6 loads libqopensslbackend.so (or others) as a plugin.
+# Without it QSslSocket reports "TLS initialization failed" even when the
+# host has a working libssl.so.3. linuxdeploy-plugin-qt does not always
+# deploy the tls/ category automatically.
+if [ -d "$QTPLUGINS/tls" ]; then
+    mkdir -p "$APPDIR/usr/plugins/tls"
+    cp -a "$QTPLUGINS"/tls/*.so "$APPDIR/usr/plugins/tls/" 2>/dev/null || true
+    echo "== TLS plugins staged:"
+    ls -1 "$APPDIR/usr/plugins/tls" | sed 's/^/   /' || true
+else
+    echo "warning: no $QTPLUGINS/tls (HTTPS will fail)"
+fi
 mkdir -p "$APPDIR/apprun-hooks"
 cat > "$APPDIR/apprun-hooks/xygrib-wayland.sh" <<'HOOK'
 if [ -z "$QT_QPA_PLATFORM" ] && [ -n "$WAYLAND_DISPLAY" ]; then
@@ -94,6 +107,7 @@ ln -sf "$TOOLS/linuxdeploy-plugin-qt-$ARCH.AppImage" "$TOOLS/linuxdeploy-plugin-
     --icon-file "$APPDIR/usr/share/icons/hicolor/32x32/apps/xygrib.png" \
     --exclude-library 'libssl.so*' --exclude-library 'libcrypto.so*' \
     --deploy-deps-only "$APPDIR/usr/plugins/wayland-graphics-integration-client" \
+    --deploy-deps-only "$APPDIR/usr/plugins/tls" \
     --plugin qt --output appimage
 
 # Ensure OpenSSL is never bundled (Qt6/plugin may still pull libcrypto despite exclude)
