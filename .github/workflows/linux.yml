@@ -40,24 +40,18 @@ jobs:
             zlib1g-dev libaec-dev xvfb xauth file
 
       - name: Install Qt 6.12.1 (official)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.12.1'
+          # Core5Compat + Wayland client plugins (needed by the AppImage packaging).
+          modules: 'qt5compat qtwayland'
+          cache: true
+
+      - name: Point packaging at the installed Qt
         run: |
-          python3 -m pip install --user aqtinstall
-          export PATH="$HOME/.local/bin:$PATH"
-          if [ "$(uname -m)" = aarch64 ]; then
-            host=linux_arm64
-            arch=linux_gcc_arm64
-          else
-            host=linux
-            arch=linux_gcc_64
-          fi
-          # Base + qtwayland (archive of base) + qt5compat (Core5Compat).
-          aqt install-qt "$host" desktop 6.12.1 "$arch" -m qt5compat --outputdir "$HOME/Qt"
-          qtroot=$(find "$HOME/Qt/6.12.1" -maxdepth 2 -type d -name gcc_* | head -1)
-          echo "QT_ROOT=$qtroot" >> "$GITHUB_ENV"
-          echo "$qtroot/bin" >> "$GITHUB_PATH"
-          echo "CMAKE_PREFIX_PATH=$qtroot" >> "$GITHUB_ENV"
-          echo "QMAKE=$qtroot/bin/qmake" >> "$GITHUB_ENV"
-          "$qtroot/bin/qmake" -query QT_VERSION
+          # install-qt-action puts qmake on PATH; the AppImage script needs QMAKE.
+          echo "QMAKE=$(command -v qmake)" >> "$GITHUB_ENV"
+          qmake -query QT_VERSION
 
       # On ARM64 Linux a plain char is unsigned; on x86 (and on ARM64 macOS
       # and Windows) it is signed. The GRIB readers are old byte-level code

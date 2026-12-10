@@ -61,7 +61,7 @@ Categories=Science;Geoscience;Education;
 EOF
 
 # qmake tells the Qt plugin where Qt lives
-export QMAKE=${QMAKE:-$(command -v qmake6 || echo /usr/lib/qt6/bin/qmake6)}
+export QMAKE=${QMAKE:-$(command -v qmake6 || command -v qmake || echo /usr/lib/qt6/bin/qmake6)}
 
 # Native Wayland: ship Qt's Wayland platform plugins (qt6-wayland at build
 # time; the Qt plugin then also brings the shell-integration and decoration
@@ -73,7 +73,7 @@ export EXTRA_PLATFORM_PLUGINS="libqwayland-egl.so;libqwayland-generic.so"
 # "Failed to load client buffer integration: wayland-egl" and cannot use
 # EGL surfaces. Its dependencies are all in the bundle already.
 QTPLUGINS=$("$QMAKE" -query QT_INSTALL_PLUGINS 2>/dev/null || true)
-QTPLUGINS=${QTPLUGINS:-$(dirname "$(dirname "$(command -v qmake6 || echo /usr/lib/qt6/bin/qmake6)")")/plugins}
+QTPLUGINS=${QTPLUGINS:-$(dirname "$(dirname "$(command -v qmake6 || command -v qmake || echo /usr/lib/qt6/bin/qmake6)")")/plugins}
 mkdir -p "$APPDIR/usr/plugins/wayland-graphics-integration-client"
 cp "$QTPLUGINS/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so" \
    "$APPDIR/usr/plugins/wayland-graphics-integration-client/"
