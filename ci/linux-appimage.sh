@@ -68,15 +68,30 @@ export QMAKE=${QMAKE:-$(command -v qmake6 || command -v qmake || echo /usr/lib/q
 # plugins they load) and prefer Wayland in a Wayland session, falling back
 # to X11/XWayland where Wayland does not work. QT_QPA_PLATFORM set by the
 # user still wins.
-export EXTRA_PLATFORM_PLUGINS="libqwayland-egl.so;libqwayland-generic.so"
-# The Qt plugin skips the client buffer integration; without it Qt warns
-# "Failed to load client buffer integration: wayland-egl" and cannot use
-# EGL surfaces. Its dependencies are all in the bundle already.
+# Wayland platform plugins: only request ones that actually exist.
+# Official Qt 6.12.1 no longer ships libqwayland-egl.so under platforms/
+# (the EGL integration moved); requesting a missing file makes linuxdeploy
+# abort. Distro packages (Ubuntu 24.04) still have the old layout.
 QTPLUGINS=$("$QMAKE" -query QT_INSTALL_PLUGINS 2>/dev/null || true)
 QTPLUGINS=${QTPLUGINS:-$(dirname "$(dirname "$(command -v qmake6 || command -v qmake || echo /usr/lib/qt6/bin/qmake6)")")/plugins}
-mkdir -p "$APPDIR/usr/plugins/wayland-graphics-integration-client"
-cp "$QTPLUGINS/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so" \
-   "$APPDIR/usr/plugins/wayland-graphics-integration-client/"
+WAYLAND_PLUGINS=""
+for p in libqwayland-egl.so libqwayland-generic.so libqwayland.so; do
+    if [ -f "$QTPLUGINS/platforms/$p" ]; then
+        WAYLAND_PLUGINS="${WAYLAND_PLUGINS:+$WAYLAND_PLUGINS;}$p"
+    fi
+done
+if [ -n "$WAYLAND_PLUGINS" ]; then
+    export EXTRA_PLATFORM_PLUGINS="$WAYLAND_PLUGINS"
+    echo "== Wayland platform plugins: $WAYLAND_PLUGINS"
+else
+    echo "warning: no Wayland platform plugins found under $QTPLUGINS/platforms"
+fi
+# Client buffer integration (old layout). Skip if absent.
+if [ -f "$QTPLUGINS/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so" ]; then
+    mkdir -p "$APPDIR/usr/plugins/wayland-graphics-integration-client"
+    cp "$QTPLUGINS/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so" \
+       "$APPDIR/usr/plugins/wayland-graphics-integration-client/"
+fi
 
 # TLS backend: Qt6 loads libqopensslbackend.so (or others) as a plugin.
 # Without it QSslSocket reports "TLS initialization failed" even when the
@@ -111,12 +126,20 @@ ln -sf "$TOOLS/linuxdeploy-plugin-qt-$ARCH.AppImage" "$TOOLS/linuxdeploy-plugin-
 # ABI-stable and every distribution with a new enough glibc has it.
 # Deploy into AppDir only (no AppImage yet). --exclude-library is best-effort;
 # the Qt plugin / libssh still often pull libcrypto.so.3 in.
+# Build the linuxdeploy command. Only pass --deploy-deps-only for dirs we staged.
+deploy_args=()
+if [ -d "$APPDIR/usr/plugins/wayland-graphics-integration-client" ] && \
+   ls "$APPDIR/usr/plugins/wayland-graphics-integration-client"/*.so >/dev/null 2>&1; then
+    deploy_args+=(--deploy-deps-only "$APPDIR/usr/plugins/wayland-graphics-integration-client")
+fi
+if [ -d "$APPDIR/usr/plugins/tls" ] && ls "$APPDIR/usr/plugins/tls"/*.so >/dev/null 2>&1; then
+    deploy_args+=(--deploy-deps-only "$APPDIR/usr/plugins/tls")
+fi
 "$TOOLS/linuxdeploy-$ARCH.AppImage" --appdir "$APPDIR" \
     --desktop-file "$APPDIR/usr/share/applications/xygrib.desktop" \
     --icon-file "$APPDIR/usr/share/icons/hicolor/32x32/apps/xygrib.png" \
     --exclude-library 'libssl.so*' --exclude-library 'libcrypto.so*' \
-    --deploy-deps-only "$APPDIR/usr/plugins/wayland-graphics-integration-client" \
-    --deploy-deps-only "$APPDIR/usr/plugins/tls" \
+    "${deploy_args[@]}" \
     --plugin qt
 
 # OpenSSL must stay the host's. A bundled libcrypto.so.3 (from the build host)
