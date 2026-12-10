@@ -44,7 +44,7 @@ jobs:
         with:
           version: '6.12.1'
           # Core5Compat + Wayland client plugins (needed by the AppImage packaging).
-          modules: 'qt5compat qtwayland'
+          modules: 'qt5compat'   # Wayland client plugins ship with the base install
           cache: true
 
       - name: Point packaging at the installed Qt
