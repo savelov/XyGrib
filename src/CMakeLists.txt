@@ -126,7 +126,7 @@ IF(WIN32)
   SET(XYGRIB_SRCS ${XYGRIB_SRCS} ../data/img/resource.rc)
 ENDIF()
 
-qt6_wrap_cpp(xygrib_mocs ${XYGRIB_SRCS} ${XYGRIB_HDRS})
+qt6_wrap_cpp(xygrib_mocs ${XYGRIB_HDRS})
 
 add_executable(${CMAKE_PROJECT_NAME} WIN32 MACOSX_BUNDLE ${XYGRIB_SRCS} ${xygrib_mocs})
 
