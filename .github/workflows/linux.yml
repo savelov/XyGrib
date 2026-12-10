@@ -123,7 +123,7 @@ jobs:
       # leaves to the host by design (libcom_err, glib).
       - name: HTTPS check on other distributions
         run: |
-          for img in ubuntu:26.04 debian:13 fedora:latest; do
+          for img in ubuntu:26.04 debian:13 fedora:42; do
             echo "::group::$img"
             case $img in
               fedora*) setup="dnf -y -q install openssl-libs ca-certificates libstdc++ libcom_err glib2 >/dev/null && ldconfig" ;;
