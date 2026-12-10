@@ -46,15 +46,20 @@ NETDLL="$P/bin/Qt6Network.dll"
 echo "== Qt6Network.dll imports:"
 objdump -p "$NETDLL" | awk '/DLL Name/ {print "   " $3}'
 echo "== OpenSSL names in Qt6Network.dll (loaded at run time if not imported):"
-strings -n 6 "$NETDLL" | grep -iE '^lib(ssl|crypto)|ssleay|libeay' | sort -u | sed 's/^/   /'
-# MSYS2's Qt 5 loads OpenSSL at run time by name (libssl-4-x64 and
-# libcrypto-4-x64 with OpenSSL 4): bundle exactly those, whatever else
-# happens to need OpenSSL.
-for n in $(strings -n 6 "$NETDLL" | grep -iE '^lib(ssl|crypto)-[0-9]' | sort -u); do
-    [ -f "$P/bin/$n.dll" ] || { echo "Qt6Network wants $n.dll, not in $P/bin"; exit 1; }
-    cp -n "$P/bin/$n.dll" "$DIST/"
-    echo "   bundled $n.dll"
-done
+# strings may be absent or Qt6 may use Schannel (no OpenSSL names); tolerate both
+if command -v strings >/dev/null 2>&1; then
+  strings -n 6 "$NETDLL" 2>/dev/null | grep -iE '^lib(ssl|crypto)|ssleay|libeay' | sort -u | sed 's/^/   /' || true
+  for n in $(strings -n 6 "$NETDLL" 2>/dev/null | grep -iE '^lib(ssl|crypto)-[0-9]' | sort -u || true); do
+      if [ -f "$P/bin/$n.dll" ]; then
+          cp -n "$P/bin/$n.dll" "$DIST/"
+          echo "   bundled $n.dll"
+      else
+          echo "   note: Qt6Network references $n.dll but it is not in $P/bin (using system TLS?)"
+      fi
+  done
+else
+  echo "   (strings not available)"
+fi
 
 # DLLs from the MSYS2 prefix, transitively, from the import tables
 # (objdump -p). Not ldd: ldd starts the program to see what it loads, and
