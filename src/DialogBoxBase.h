@@ -19,14 +19,22 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef DIALOGBOXBASE_H
 #define DIALOGBOXBASE_H
 
-#include <QDialog> 
+#include <QDialog>
+#include <QGuiApplication>
 
 class DialogBoxBase  : public QDialog
 {
 	// will be used in the future, perhaps...
 	public:
 		DialogBoxBase (QWidget *parent=NULL) : QDialog (parent)
-		{}
+		{
+			// On GNOME Wayland, transient dialogs cannot be dragged by the
+			// title bar. Promote them to regular windows so they can be moved.
+			if (QGuiApplication::platformName().contains("wayland")) {
+				setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
+				setWindowModality(Qt::WindowModal);
+			}
+		}
 	
 };
 

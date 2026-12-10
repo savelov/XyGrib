@@ -1621,7 +1621,14 @@ void MainWindow::slotHelp_APropos()
 }
 //-------------------------------------------------
 void MainWindow::slotHelp_AProposQT() {
-	QMessageBox::aboutQt (this);
+	// aboutQt() creates an internal dialog we cannot flag. On Wayland that
+	// dialog is not movable, so show a regular message box instead.
+	Util::information(this, tr("About Qt"),
+		tr("This program uses Qt version %1.\n\n"
+		   "Qt is a C++ toolkit for cross-platform application development.\n\n"
+		   "Qt is available under the GNU (L)GPL and a commercial license.\n"
+		   "See https://www.qt.io for more information.")
+		.arg(QT_VERSION_STR));
 }
 
 //-------------------------------------------------
