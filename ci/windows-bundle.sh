@@ -38,6 +38,19 @@ for f in platforms/qwindows.dll styles/qwindowsvistastyle.dll \
 done
 mkdir -p "$DIST/imageformats"
 cp "$PLUG"/imageformats/q{gif,ico,jpeg}.dll "$DIST/imageformats/" 2>/dev/null || true
+
+# TLS backends: Qt6 loads these as plugins (schannel preferred on Windows,
+# openssl if present). Without them QSslSocket::supportsSsl() is false and
+# every HTTPS download fails with "TLS initialization failed".
+if [ -d "$PLUG/tls" ]; then
+    mkdir -p "$DIST/tls"
+    cp "$PLUG"/tls/*.dll "$DIST/tls/" 2>/dev/null || true
+    echo "== TLS plugins bundled:"
+    ls -1 "$DIST/tls" 2>/dev/null | sed 's/^/   /' || true
+else
+    echo "warning: no $PLUG/tls (HTTPS will fail)"
+fi
+
 [ -f "$DIST/platforms/qwindows.dll" ] || { echo "qwindows.dll is required"; exit 1; }
 
 # HTTPS (DWD, NOAA, ECMWF downloads): Qt 5 either links OpenSSL or loads it

@@ -126,11 +126,16 @@ jobs:
           for img in ubuntu:26.04 debian:13 fedora:latest; do
             echo "::group::$img"
             case $img in
-              fedora*) setup="dnf -y -q install openssl-libs ca-certificates libstdc++ libcom_err glib2 >/dev/null" ;;
-              *)       setup="apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssl libssl3 ca-certificates libcom-err2 libglib2.0-0t64 >/dev/null" ;;
+              fedora*) setup="dnf -y -q install openssl-libs ca-certificates libstdc++ libcom_err glib2 >/dev/null && ldconfig" ;;
+              *)       setup="apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssl libssl3 ca-certificates libcom-err2 libglib2.0-0t64 >/dev/null && ldconfig" ;;
             esac
+            # Locate the host OpenSSL so the binary built on the CI image can find it
+            # even if the container's default library path differs (lib vs lib64, multiarch, ...).
             docker run --rm -v "$PWD:/w" "$img" bash -c \
-              "$setup && export LD_LIBRARY_PATH=/w/AppDir/usr/lib QT_PLUGIN_PATH=/w/AppDir/usr/plugins && { ldd /w/ssltest-build/ssltest | grep 'not found' || true; } && /w/ssltest-build/ssltest"
+              "$setup && cryptodir=\$(find /usr /lib -name 'libcrypto.so.3' -printf '%h\n' 2>/dev/null | head -1) && \
+               [ -n "\$cryptodir" ] || { echo 'libcrypto.so.3 not found after install'; exit 1; } && \
+               export LD_LIBRARY_PATH="/w/AppDir/usr/lib:\$cryptodir" QT_PLUGIN_PATH=/w/AppDir/usr/plugins && \
+               { ldd /w/ssltest-build/ssltest | grep 'not found' || true; } && /w/ssltest-build/ssltest"
             echo "::endgroup::"
           done
 
