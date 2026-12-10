@@ -31,6 +31,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "Settings.h"
 #include "Util.h"
+#include <QMessageBox>
+#include <QGuiApplication>
 #include "Version.h"
 
 
@@ -859,3 +861,34 @@ QString Util::pathData()
     return GLOB_AppDataDir + "/";
 }
 
+
+//-------------------------------------------------
+// On Wayland (especially GNOME), transient QMessageBox dialogs cannot be
+// dragged by the title bar. Promoting them to regular windows restores
+// movability while keeping them modal to the parent.
+static void showMessageBox(QWidget *parent, QMessageBox::Icon icon,
+                            const QString &title, const QString &text)
+{
+    QMessageBox box(parent);
+    box.setWindowTitle(title);
+    box.setText(text);
+    box.setIcon(icon);
+    if (QGuiApplication::platformName().contains("wayland")) {
+        box.setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
+        box.setWindowModality(Qt::WindowModal);
+    }
+    box.exec();
+}
+
+void Util::information(QWidget *parent, const QString &title, const QString &text)
+{
+    showMessageBox(parent, QMessageBox::Information, title, text);
+}
+void Util::warning(QWidget *parent, const QString &title, const QString &text)
+{
+    showMessageBox(parent, QMessageBox::Warning, title, text);
+}
+void Util::critical(QWidget *parent, const QString &title, const QString &text)
+{
+    showMessageBox(parent, QMessageBox::Critical, title, text);
+}

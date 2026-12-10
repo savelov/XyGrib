@@ -202,7 +202,7 @@ void MainWindow::InitActionsStatus ()
         }
     }
     if (quality < 0) {
-        QMessageBox::information (this,
+        Util::information (this,
             QString(tr("Error")),
             QString(tr("Maps not found.\n\n")
             		+tr("Check program installation."))
@@ -1341,7 +1341,7 @@ void MainWindow::slotOptions_Language()
 	if (lang != oldlang) {
 		Util::setSetting("appLanguage", lang);
 		if (lang == "fr")
-		{ QMessageBox::information (this,
+		{ Util::information (this,
 				QString("Changement de langue"),
 				QString("Langue : Français\n\n")
 				+ QString("Les modifications seront prises en compte\n")
@@ -1349,7 +1349,7 @@ void MainWindow::slotOptions_Language()
 				);
 		}
 		else {
-			QMessageBox::information (this,
+			Util::information (this,
 				QString("Application Language"),
 				QString("Language : "+lang+"\n\n")
 				+ QString("Please reload application to activate language.\n")
@@ -1599,7 +1599,7 @@ void MainWindow::slotHelp_Help() {
 
     return;
 
-    QMessageBox::information (this,
+    Util::information (this,
             tr("Help"),
             tr("Help is available at")
                +" https://github.com/opengribs/XyGrib/wiki/XyGrib-User-Manual"
@@ -1609,7 +1609,7 @@ void MainWindow::slotHelp_Help() {
 //-------------------------------------------------
 void MainWindow::slotHelp_APropos()
 {
-    QMessageBox::information (this,
+    Util::information (this,
             tr("About"),
             tr("XyGrib : GRIB files visualization")
             +"\n"+
@@ -1678,7 +1678,7 @@ void MainWindow::slotFile_Load_GRIB ()
 //-----------------------------------------------
 void MainWindow::slotModelRectChanged(int sel)
 {
-//    QMessageBox::information(this, "Testing", QString("Selection was: %1").arg(sel));
+//    Util::information(this, "Testing", QString("Selection was: %1").arg(sel));
     if (sel == 0){
         terre->showSpecialZone(false);
         terre->slotMustRedraw();
@@ -1736,7 +1736,7 @@ void MainWindow::slotFile_Info_GRIB ()
 {
 	GriddedPlotter *plotter = terre->getGriddedPlotter();
     if (!plotter || !plotter->isReaderOk())    {
-        QMessageBox::information (this,
+        Util::information (this,
             tr("File information"),
             tr("File not loaded."));
 		return;
@@ -1744,7 +1744,7 @@ void MainWindow::slotFile_Info_GRIB ()
 	GriddedReader *reader = plotter->getReader();
 	GriddedRecord *record = reader->getFirstRecord();
     if (!record)    {
-        QMessageBox::information (this,
+        Util::information (this,
             tr("File information"),
             tr("Data error."));
 		return;
@@ -1829,7 +1829,7 @@ void MainWindow::slotFile_Info_GRIB ()
 					.arg(Util::formatDateTimeLong(reader->getFirstDate()));
 	//DBGQS(msg);
 	//--------------------------------------------------------------
-	QMessageBox::information (this,
+	Util::information (this,
 		tr("GRIB file information"),
 		msg );
 }
@@ -1907,7 +1907,7 @@ void MainWindow::slotChangeSkin(bool b)
     } else {
         Util::setSetting("showDarkSkin", false);
     }
-    QMessageBox::information(this,tr("Change Skin"),
+    Util::information(this,tr("Change Skin"),
                              tr("For skin change to take effect XyGrib needs to be restarted"));
 
 }
@@ -2673,7 +2673,7 @@ void MainWindow::slotFinished()
     else
     {
         if (!startCheckUpdateFlag)
-            QMessageBox::information(this,tr("Version is up to date"),
+            Util::information(this,tr("Version is up to date"),
                                      tr("You have version") +" " +thisVer+" "
                                      +tr("which is the most current version"));
 
