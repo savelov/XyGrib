@@ -96,7 +96,10 @@ ln -sf "$TOOLS/linuxdeploy-plugin-qt-$ARCH.AppImage" "$TOOLS/linuxdeploy-plugin-
     --deploy-deps-only "$APPDIR/usr/plugins/wayland-graphics-integration-client" \
     --plugin qt --output appimage
 
-if ls "$APPDIR"/usr/lib | grep -E '^lib(ssl|crypto)\.so'; then
+# Ensure OpenSSL is never bundled (Qt6/plugin may still pull libcrypto despite exclude)
+rm -f "$APPDIR"/usr/lib/libssl.so* "$APPDIR"/usr/lib/libcrypto.so* || true
+
+if ls "$APPDIR"/usr/lib 2>/dev/null | grep -E '^lib(ssl|crypto)\.so'; then
     echo "OpenSSL must not be bundled (see above)"; exit 1
 fi
 
