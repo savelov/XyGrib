@@ -54,7 +54,7 @@ Categories=Science;Geoscience;Education;
 EOF
 
 # qmake tells the Qt plugin where Qt lives
-export QMAKE=${QMAKE:-$(command -v qmake || echo /usr/lib/qt5/bin/qmake)}
+export QMAKE=${QMAKE:-$(command -v qmake6 || echo /usr/lib/qt6/bin/qmake6)}
 export APPIMAGE_EXTRACT_AND_RUN=1           # no FUSE on CI runners / containers
 export LDAI_OUTPUT="$OUT/XyGrib-$VERSION-linux-$ARCH.AppImage"
 export PATH="$TOOLS:$PATH"

@@ -26,8 +26,8 @@ cp -r "$SRC/data" "$DIST/data"
 find "$DIST/data" \( -name CMakeLists.txt -o -name '*.ts' -o -name Thumbs.db \) -delete
 
 # Qt plugins: Qt looks in <exe dir>\<category>
-PLUG="$P/share/qt5/plugins"
-[ -d "$PLUG" ] || PLUG="$P/lib/qt5/plugins"
+PLUG="$P/share/qt6/plugins"
+[ -d "$PLUG" ] || PLUG="$P/lib/qt6/plugins"
 for f in platforms/qwindows.dll styles/qwindowsvistastyle.dll \
          printsupport/windowsprintersupport.dll; do
     if [ -f "$PLUG/$f" ]; then
@@ -42,16 +42,16 @@ cp "$PLUG"/imageformats/q{gif,ico,jpeg}.dll "$DIST/imageformats/" 2>/dev/null ||
 
 # HTTPS (DWD, NOAA, ECMWF downloads): Qt 5 either links OpenSSL or loads it
 # at run time by a fixed DLL name, which the ldd sweep would not see.
-NETDLL="$P/bin/Qt5Network.dll"
-echo "== Qt5Network.dll imports:"
+NETDLL="$P/bin/Qt6Network.dll"
+echo "== Qt6Network.dll imports:"
 objdump -p "$NETDLL" | awk '/DLL Name/ {print "   " $3}'
-echo "== OpenSSL names in Qt5Network.dll (loaded at run time if not imported):"
+echo "== OpenSSL names in Qt6Network.dll (loaded at run time if not imported):"
 strings -n 6 "$NETDLL" | grep -iE '^lib(ssl|crypto)|ssleay|libeay' | sort -u | sed 's/^/   /'
 # MSYS2's Qt 5 loads OpenSSL at run time by name (libssl-4-x64 and
 # libcrypto-4-x64 with OpenSSL 4): bundle exactly those, whatever else
 # happens to need OpenSSL.
 for n in $(strings -n 6 "$NETDLL" | grep -iE '^lib(ssl|crypto)-[0-9]' | sort -u); do
-    [ -f "$P/bin/$n.dll" ] || { echo "Qt5Network wants $n.dll, not in $P/bin"; exit 1; }
+    [ -f "$P/bin/$n.dll" ] || { echo "Qt6Network wants $n.dll, not in $P/bin"; exit 1; }
     cp -n "$P/bin/$n.dll" "$DIST/"
     echo "   bundled $n.dll"
 done

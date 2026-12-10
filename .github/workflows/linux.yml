@@ -32,7 +32,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build qtbase5-dev \
+            build-essential cmake ninja-build qt6-base-dev qt6-5compat-dev \
             libproj-dev libnova-dev libopenjp2-7-dev libpng-dev libbz2-dev \
             zlib1g-dev libaec-dev xvfb xauth file
 
@@ -86,7 +86,7 @@ jobs:
           cmake --build ssltest-build
           export LD_LIBRARY_PATH=$PWD/AppDir/usr/lib
           ssltest-build/ssltest
-          ldd ssltest-build/ssltest | grep -q "AppDir/usr/lib/libQt5Network" \
+          ldd ssltest-build/ssltest | grep -q "AppDir/usr/lib/libQt6Network" \
             || { echo "the check did not use the bundled Qt"; exit 1; }
 
       - uses: actions/upload-artifact@v4

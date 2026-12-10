@@ -1,11 +1,11 @@
 name: macos
 
-# XyGrib.app in a .dmg for Apple silicon Macs, built with Homebrew's Qt 5.
+# XyGrib.app in a .dmg for Apple silicon Macs, built with Homebrew's Qt 6.
 # Homebrew bottles target the runner's macOS, so the app needs macOS 26
-# (Tahoe) or later. Intel Macs: Homebrew has qt@5
+# (Tahoe) or later. Intel Macs: Homebrew has qt@6
 # bottles only for macOS 14 on Intel, and GitHub has no Intel macOS 14 runner.
 #
-# Homebrew disables qt@5 on 2027-05-19 (Qt 5 is out of support): after that
+# Homebrew Qt 6 is the current version: after that
 # this job needs Qt 5 from elsewhere, or XyGrib ported to Qt 6.
 
 on:
@@ -29,14 +29,14 @@ jobs:
       - name: Install the build dependencies
         run: |
           brew update -q
-          brew install qt@5 proj libnova openjpeg libpng libaec ninja
+          brew install qt@6 proj libnova openjpeg libpng libaec ninja
 
       - name: Build
         run: |
           BREW=$(brew --prefix)
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGEN_TRANSLATIONS=OFF \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-            -DCMAKE_PREFIX_PATH="$(brew --prefix qt@5);$BREW" \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix qt@6);$BREW" \
             -DLIBNOVA_LIBRARY="$(brew --prefix libnova)/lib/libnova.dylib" \
             -DLIBNOVA_INCLUDE_DIR="$(brew --prefix libnova)/include" \
             -DOPENJPEG_LIBRARIES="$(brew --prefix openjpeg)/lib/libopenjp2.dylib" \
@@ -76,11 +76,11 @@ jobs:
       - name: HTTPS check
         run: |
           set -e
-          NET=dist/XyGrib.app/Contents/Frameworks/QtNetwork.framework/Versions/5/QtNetwork
+          NET=dist/XyGrib.app/Contents/Frameworks/QtNetwork.framework/Versions/A/QtNetwork
           echo "QtNetwork links:"; otool -L "$NET" | sed 1d
           echo "OpenSSL names inside:"; strings "$NET" | grep -iE 'libssl|libcrypto|SecureTransport' | sort -u | head || true
           cmake -S ci/ssltest -B ssltest-build -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-            -DCMAKE_PREFIX_PATH="$(brew --prefix qt@5)"
+            -DCMAKE_PREFIX_PATH="$(brew --prefix qt@6)"
           cmake --build ssltest-build
           # Run it from inside a copy of the app, linked to the bundled Qt,
           # so that @executable_path/../Frameworks resolves as for XyGrib

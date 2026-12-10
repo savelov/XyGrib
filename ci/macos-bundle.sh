@@ -20,7 +20,7 @@ ARCH=$(uname -m)
 VERSION=$(awk -F'[ )]' '/^set\(VERSION_(MAJOR|MINOR|PATCH) /{printf "%s%s", s, $2; s="."}' \
           "$SRC/CMakeLists.txt")
 BREW=$(brew --prefix)
-QT=$(brew --prefix qt@5)
+QT=$(brew --prefix qt@6)
 
 STAGE=$(mktemp -d)
 APP="$STAGE/XyGrib.app"
