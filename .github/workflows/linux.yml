@@ -127,10 +127,10 @@ jobs:
             echo "::group::$img"
             case $img in
               fedora*) setup="dnf -y -q install openssl-libs ca-certificates libstdc++ libcom_err glib2 >/dev/null" ;;
-              *)       setup="apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssl ca-certificates libcom-err2 libglib2.0-0t64 >/dev/null" ;;
+              *)       setup="apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssl libssl3 ca-certificates libcom-err2 libglib2.0-0t64 >/dev/null" ;;
             esac
             docker run --rm -v "$PWD:/w" "$img" bash -c \
-              "$setup && export LD_LIBRARY_PATH=/w/AppDir/usr/lib && { ldd /w/ssltest-build/ssltest | grep 'not found' || true; } && /w/ssltest-build/ssltest"
+              "$setup && export LD_LIBRARY_PATH=/w/AppDir/usr/lib QT_PLUGIN_PATH=/w/AppDir/usr/plugins && { ldd /w/ssltest-build/ssltest | grep 'not found' || true; } && /w/ssltest-build/ssltest"
             echo "::endgroup::"
           done
 
