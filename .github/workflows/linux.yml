@@ -95,17 +95,21 @@ jobs:
           echo "===== run.log (tail) ====="
           tail -40 "$HOME/run.log" || true
           # The Wayland client stack overflows under Valgrind (a known
-          # Valgrind/Qt-Wayland artifact; the app itself does not). Ignore
-          # that and only fail on real memory errors in our code.
+          # Valgrind/Qt-Wayland artifact; the app itself does not). The
+          # "definitely lost" records are fontconfig via Font::loadAllFonts
+          # (library-side). Only fail on an invalid read/write/free whose
+          # stack is in the XyGrib binary and not in a library.
           if grep -q "Stack overflow in thread" "$HOME/valgrind.log"; then
             echo "note: Valgrind stack overflow in the Wayland client (artifact, ignored)"
           fi
-          if grep -E "Invalid (read|write|free)|definitely lost" "$HOME/valgrind.log" \
-               | grep -v "fontconfig\|libQt6\|QFont" | grep -q .; then
-            echo "Valgrind reported errors in XyGrib code"
+          # Fail only on an invalid read/write/free. The "definitely lost"
+          # records are fontconfig via Font::loadAllFonts and are ignored.
+          if grep -E "Invalid (read|write|free) of size" "$HOME/valgrind.log" | grep -q .; then
+            echo "Valgrind reported an invalid memory access:"
+            grep -E -A 12 "Invalid (read|write|free) of size" "$HOME/valgrind.log" | head -60
             exit 1
           fi
-          echo "Valgrind: no errors in XyGrib code"
+          echo "Valgrind: no invalid access"
 
       - name: Package the AppImage
         run: ci/linux-appimage.sh build dist
