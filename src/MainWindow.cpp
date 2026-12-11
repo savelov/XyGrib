@@ -258,7 +258,9 @@ void MainWindow::connectSignals()
     connect(mb->acFile_Info_GRIB, SIGNAL(triggered()), this, SLOT(slotFile_Info_GRIB()));
 
 	connect(mb->acFile_Quit, SIGNAL(triggered()), this, SLOT(slotFile_Quit()));
-	connect(qApp, SIGNAL(aboutToQuit()), this, SLOT(slotFile_Quit()));
+	// Do not connect aboutToQuit to slotFile_Quit. aboutToQuit is emitted
+	// while the application is already shutting down; calling quit() again
+	// from it re-enters destruction and segfaults in libc on exit.
 
     //-------------------------------------------------------
     connect(mb->acMap_GroupQuality, SIGNAL(triggered(QAction *)),
@@ -481,6 +483,7 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
 MainWindow::MainWindow (int w, int h, QWidget *parent)
     : QMainWindow (parent)
 {
+    reply = nullptr;
     // Sun icon used on Windows and macOS, in several sizes so the
     // Linux taskbar/dock has a proper image.
     QIcon icon;
@@ -1664,6 +1667,13 @@ void MainWindow::slotHelp_AProposQT() {
 
 //-------------------------------------------------
 void MainWindow::slotFile_Quit() {
+    // Drop an in-flight version check so its reply cannot deliver into a
+    // half-destroyed MainWindow during shutdown.
+    if (reply) {
+        reply->abort();
+        reply->deleteLater();
+        reply = nullptr;
+    }
     QApplication::quit();
 }
 //-------------------------------------------------

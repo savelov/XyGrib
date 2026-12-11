@@ -1095,9 +1095,11 @@ void Terrain::paintEvent(QPaintEvent *)
     if (!isResizing || !firstDrawingIsDone)
     {
 		firstDrawingIsDone = true;
-        // Draw the map and the GRIB data
-        QCursor oldcursor = cursor();
-        setCursor(Qt::WaitCursor);
+        // Draw the map and the GRIB data.
+        // Do not set a WaitCursor here. Changing the cursor inside
+        // paintEvent is unreliable on Wayland: the compositor can keep the
+        // busy cursor after the paint returns, so the pointer spins even
+        // though the map is fully drawn.
         
         // the plotter is not set while a file is being loaded: draw only the map
         if (currentFileType == DATATYPE_GRIB && griddedPlot != nullptr) {
@@ -1107,7 +1109,6 @@ void Terrain::paintEvent(QPaintEvent *)
             drawer->draw_GSHHS (pnt, mustRedraw, isEarthMapValid, proj);
         }
 		
-        setCursor(oldcursor);
 		isEarthMapValid = true;
 		mustRedraw = false;
 		pleaseWait = false;
