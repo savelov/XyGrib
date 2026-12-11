@@ -46,7 +46,13 @@ int main (int argc, char *argv[])
     QApplication app(argc, argv);
     // Lets GNOME/Wayland match the window to the desktop file so the
     // dock uses the Icon= entry instead of the tiny window icon.
-    app.setDesktopFileName("xygrib");
+    // Skip it inside an AppImage: the runtime already registered the
+    // desktop file, and a second registration fails with
+    // "Connection already associated with an application ID". That
+    // portal call blocks for its timeout (~15s) and the compositor
+    // shows a busy cursor the whole time.
+    if (qEnvironmentVariableIsEmpty("APPIMAGE"))
+        app.setDesktopFileName("xygrib");
     // Application-wide icon (sun, same as Windows/macOS). The window
     // icon is set later; this covers the taskbar before the window exists.
     {
