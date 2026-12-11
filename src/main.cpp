@@ -359,9 +359,6 @@ int main (int argc, char *argv[])
     }
 
 
-    // check for new versions
-    win->checkUpdates();
-
     // On Wayland a WaitCursor set during startup can stick. Once the event
     // loop is running, drop any override and clear the window cursor.
     QTimer::singleShot(0, win, [win]() {
@@ -369,6 +366,11 @@ int main (int argc, char *argv[])
             QApplication::restoreOverrideCursor();
         win->unsetCursor();
     });
+
+    // Defer the version check until the window is up and idle. Doing it
+    // before exec() meant a slow DNS blocked the first frames and the
+    // compositor showed a busy cursor for the whole resolver timeout.
+    QTimer::singleShot(1500, win, [win]() { win->checkUpdates(); });
 
     return QApplication::exec();
 }

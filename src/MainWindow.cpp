@@ -19,6 +19,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cmath>
 
 #include <QApplication>
+#include <QTimer>
+#include <QKeyEvent>
 #include <QPushButton>
 #include <QGridLayout>
 #include <QStatusBar>
@@ -576,9 +578,10 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
             });
             // On Wayland the menu popup often does not take keyboard focus,
             // so arrow keys still go to the main window. Give the menu focus
-            // when it opens.
+            // when it opens, and again just after it is mapped.
             connect(m, &QMenu::aboutToShow, m, [m]() {
                 m->setFocus(Qt::PopupFocusReason);
+                QTimer::singleShot(0, m, [m]() { m->setFocus(Qt::PopupFocusReason); });
             });
         }
     }
@@ -1666,6 +1669,29 @@ void MainWindow::slotHelp_AProposQT() {
 }
 
 //-------------------------------------------------
+
+//-------------------------------------------------
+// On Wayland a menu popup does not take keyboard focus, so left/right
+// never reach it and you cannot move between menus. Forward the arrow
+// keys to the active popup while one is open.
+void MainWindow::keyPressEvent(QKeyEvent *event)
+{
+    if (QGuiApplication::platformName().contains("wayland")) {
+        const auto key = event->key();
+        if (key == Qt::Key_Left || key == Qt::Key_Right
+            || key == Qt::Key_Up || key == Qt::Key_Down) {
+            const auto popups = findChildren<QMenu*>();
+            for (QMenu *m : popups) {
+                if (m->isVisible()) {
+                    QApplication::sendEvent(m, event);
+                    if (event->isAccepted())
+                        return;
+                }
+            }
+        }
+    }
+    QMainWindow::keyPressEvent(event);
+}
 void MainWindow::slotFile_Quit() {
     // Drop an in-flight version check so its reply cannot deliver into a
     // half-destroyed MainWindow during shutdown.
@@ -2616,6 +2642,10 @@ void MainWindow::slotCheckForUpdates()
     QObject::sender();
     QString page = "/getversion.php";
     QNetworkRequest request = Util::makeNetworkRequest("http://"+Util::getServerName()+page);
+    // A slow or blocked DNS for the update server was stalling startup for
+    // ~15s, which makes the Wayland compositor show a busy cursor the whole
+    // time. Bound the request so it cannot hang the session.
+    request.setTransferTimeout(4000);
     reply = networkManager->get(request);
     connect(reply, &QNetworkReply::errorOccurred,
                     this, &MainWindow::slotNetworkError);
