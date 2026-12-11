@@ -2643,19 +2643,22 @@ void MainWindow::checkUpdates()
 //-----------------------------------------------------
 void MainWindow::slotCheckForUpdates()
 {
-    QObject::sender();
-    QString page = "/getversion.php";
-    QNetworkRequest request = Util::makeNetworkRequest("http://"+Util::getServerName()+page);
-    // A slow or blocked DNS for the update server was stalling startup for
-    // ~15s, which makes the Wayland compositor show a busy cursor the whole
-    // time. Bound the request so it cannot hang the session.
-    request.setTransferTimeout(4000);
-    reply = networkManager->get(request);
-    connect(reply, &QNetworkReply::errorOccurred,
-                    this, &MainWindow::slotNetworkError);
-    connect (reply, SIGNAL(finished()),
-             this, SLOT(slotFinished ()));
-
+    // Resolve the host off the main thread. QNetworkAccessManager::get()
+    // does the lookup with the blocking getaddrinfo, so a slow or blocked
+    // DNS for the update server froze the UI for the resolver timeout
+    // (~15s) and the compositor showed a busy cursor the whole time.
+    const QString host = Util::getServerName();
+    QHostInfo::lookupHost(host, this, [this, host](const QHostInfo &info) {
+        if (info.error() != QHostInfo::NoError)
+            return;
+        QNetworkRequest request = Util::makeNetworkRequest("http://"+host+"/getversion.php");
+        request.setTransferTimeout(4000);
+        reply = networkManager->get(request);
+        connect(reply, &QNetworkReply::errorOccurred,
+                        this, &MainWindow::slotNetworkError);
+        connect (reply, SIGNAL(finished()),
+                 this, SLOT(slotFinished ()));
+    });
 }
 
 
