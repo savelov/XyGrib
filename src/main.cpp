@@ -19,6 +19,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QApplication>
 #include <QDir>
 #include <QFile>
+#include <QProcess>
 #include <QStringList>
 #include <QTimer>
 #include <QWindow>
@@ -66,6 +67,9 @@ static void installAppImageIcon()
         QFile::remove(dir + "/xygrib-sun.png");
         QFile::copy(src, dir + "/xygrib-sun.png");
     }
+    // Refresh the icon cache, otherwise the dock keeps the old (or empty) icon.
+    QProcess::execute("gtk-update-icon-cache",
+                      {"-f", "-t", home + "/.local/share/icons/hicolor"});
 }
 
 int main (int argc, char *argv[])
@@ -356,8 +360,10 @@ int main (int argc, char *argv[])
 	//---------------------
     // dark skin?
     if (Util::getSetting("showDarkSkin", true).toBool()){
-        app.setStyleSheet(menuStyleSheetDef);
-        win->setStyleSheet(styleSheetDef);
+        // On the application, not just the window: Wayland dialogs are
+        // top-level and would not inherit a window stylesheet, so their
+        // checkboxes stayed unstyled.
+        app.setStyleSheet(menuStyleSheetDef + styleSheetDef);
     }
     win->show();
     //-------------------------------------------------------------------
