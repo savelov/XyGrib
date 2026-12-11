@@ -24,6 +24,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QStatusBar>
 #include <QToolBar>
 #include <QMenu>
+#include <QGuiApplication>
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QComboBox>
@@ -556,6 +557,21 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
     //--------------------------------------------------
     setMenuBar   (menuBar);
     setStatusBar (statusBar);
+
+    // On Wayland, a menu popup is a separate surface. When it closes the
+    // area underneath (especially the sunken QFrame cells of the board
+    // panel) is often not fully repainted, leaving artefacts in fields
+    // such as "Wind gust". Force a repaint of the panel and central widget
+    // when any top-level menu hides.
+    if (QGuiApplication::platformName().contains("wayland")) {
+        const auto menus = menuBar->findChildren<QMenu*>();
+        for (QMenu *m : menus) {
+            connect(m, &QMenu::aboutToHide, this, [this]() {
+                if (boardPanel) boardPanel->update();
+                if (centralWidget()) centralWidget()->update();
+            });
+        }
+    }
 	
     //---------------------------------------------------------
 	// Menu popup : bouton droit de la souris
