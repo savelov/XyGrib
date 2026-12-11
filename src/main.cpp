@@ -438,9 +438,21 @@ int main (int argc, char *argv[])
         win->activateWindow();
         while (QApplication::overrideCursor())
             QApplication::restoreOverrideCursor();
+        // Force a normal cursor. On Wayland the compositor can keep its
+        // own busy cursor after startup; setting one explicitly overrides it.
+        QApplication::setOverrideCursor(Qt::ArrowCursor);
+        QApplication::restoreOverrideCursor();
         win->unsetCursor();
         stage("ready");
     });
+    // Heartbeat: if these appear while the cursor spins, the app is idle
+    // and the busy cursor is the compositor's, not a blocked main thread.
+    for (int s : {1, 2, 4, 8})
+        QTimer::singleShot(s * 1000, [s]() {
+            char buf[16];
+            snprintf(buf, sizeof buf, "beat %ds", s);
+            stage(buf);
+        });
 
     // Defer the version check until the window is up and idle. Doing it
     // before exec() meant a slow DNS blocked the first frames and the
