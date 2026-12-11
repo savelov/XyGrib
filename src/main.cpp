@@ -19,6 +19,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QApplication>
 #include <QDir>
 #include <QFile>
+#include <QStringList>
 #include <QTimer>
 #include <QWindow>
 #include "DialogBoxBase.h"
@@ -39,6 +40,34 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "Stylesheet.h"
 
 //===========================================================
+
+// Copy the AppImage desktop file and sun icon into the user directories so
+// GNOME uses the current icon. A previous run may have left the old
+// wind-barb icon there; the dock keeps using it until it is replaced.
+static void installAppImageIcon()
+{
+    const QString appdir = qEnvironmentVariable("APPDIR");
+    if (appdir.isEmpty())
+        return;
+    const QString home = QDir::homePath();
+    const QString apps = home + "/.local/share/applications";
+    QDir().mkpath(apps);
+    QFile::remove(apps + "/xygrib.desktop");
+    QFile::copy(appdir + "/usr/share/applications/xygrib.desktop",
+                 apps + "/xygrib.desktop");
+    const QStringList sizes = {"32x32","48x48","64x64","128x128","256x256"};
+    for (const QString &s : sizes) {
+        const QString dir = home + "/.local/share/icons/hicolor/" + s + "/apps";
+        QDir().mkpath(dir);
+        const QString src = appdir + "/usr/share/icons/hicolor/" + s + "/apps/xygrib.png";
+        const QString dst = dir + "/xygrib.png";
+        QFile::remove(dst);
+        QFile::copy(src, dst);
+        QFile::remove(dir + "/xygrib-sun.png");
+        QFile::copy(src, dir + "/xygrib-sun.png");
+    }
+}
+
 int main (int argc, char *argv[])
 {
     // Silence a harmless Qt Wayland warning that fires when several
