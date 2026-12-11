@@ -364,7 +364,9 @@ int main (int argc, char *argv[])
         // On the application, not just the window: Wayland dialogs are
         // top-level and would not inherit a window stylesheet, so their
         // checkboxes stayed unstyled.
-        app.setStyleSheet(menuStyleSheetDef + styleSheetDef);
+        QString sheet = menuStyleSheetDef + styleSheetDef;
+        sheet.replace("%CHECKMARK%", Util::pathImg("checkmark.png"));
+        app.setStyleSheet(sheet);
     }
     win->show();
     //-------------------------------------------------------------------
