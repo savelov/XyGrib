@@ -41,6 +41,25 @@ cp "$SRC/data/img/xyGrib.icns" "$RES/"
 # Plugins XyGrib never loads (on-screen keyboards for touch input)
 rm -rf "$APP/Contents/PlugIns/virtualkeyboard" "$APP/Contents/PlugIns/platforminputcontexts"
 
+# macdeployqt may abort before copying every Qt framework a plugin
+# references (QtSvg for the SVG icon engine, QtPdf for the PDF plugin).
+# Copy any missing ones from the Qt installation so the final check passes.
+FW="$APP/Contents/Frameworks"
+mkdir -p "$FW"
+for d in $(find "$APP/Contents/PlugIns" -type f -exec otool -L {} \; 2>/dev/null | awk '/@rpath\/Qt[^ ]*\.framework/ {print $1}' | sort -u); do
+    fw=${d#@rpath/}
+    fwname=${fw%%/*}
+    if [ ! -d "$FW/$fwname" ]; then
+        src="$QT/lib/$fwname"
+        if [ -d "$src" ]; then
+            echo "copying missing framework $fwname"
+            cp -R "$src" "$FW/"
+        else
+            echo "warning: plugin wants $fwname but it is not in $QT/lib"
+        fi
+    fi
+done
+
 # Libraries macdeployqt leaves out: references that still point into
 # Homebrew, and relative ones (@rpath/..., @loader_path/...) to non-Qt
 # libraries it did not copy (e.g. libwebp -> @rpath/libsharpyuv.0.dylib).
