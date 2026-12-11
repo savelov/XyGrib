@@ -62,7 +62,7 @@ cp "$SRC/data/img/xyGrib_128.png"  "$APPDIR/usr/share/icons/hicolor/128x128/apps
 cp "$SRC/data/img/xyGrib_128.png"  "$APPDIR/usr/share/icons/hicolor/128x128/apps/xygrib-sun.png"
 cp "$SRC/data/img/xyGrib_256.png"  "$APPDIR/usr/share/icons/hicolor/256x256/apps/xygrib.png"
 cp "$SRC/data/img/xyGrib_256.png"  "$APPDIR/usr/share/icons/hicolor/256x256/apps/xygrib-sun.png"
-cat > "$APPDIR/usr/share/applications/xygrib.desktop" <<'EOF'
+cat > "$APPDIR/usr/share/applications/org.opengribs.XyGrib.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=XyGrib
@@ -157,7 +157,7 @@ if [ -d "$APPDIR/usr/plugins/tls" ] && ls "$APPDIR/usr/plugins/tls"/*.so >/dev/n
     deploy_args+=(--deploy-deps-only "$APPDIR/usr/plugins/tls")
 fi
 "$TOOLS/linuxdeploy-$ARCH.AppImage" --appdir "$APPDIR" \
-    --desktop-file "$APPDIR/usr/share/applications/xygrib.desktop" \
+    --desktop-file "$APPDIR/usr/share/applications/org.opengribs.XyGrib.desktop" \
     --icon-file "$APPDIR/usr/share/icons/hicolor/256x256/apps/xygrib.png" \
     --exclude-library 'libssl.so*' --exclude-library 'libcrypto.so*' \
     "${deploy_args[@]}" \

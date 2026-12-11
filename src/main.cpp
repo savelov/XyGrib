@@ -53,8 +53,8 @@ static void installAppImageIcon()
     const QString apps = home + "/.local/share/applications";
     QDir().mkpath(apps);
     QFile::remove(apps + "/xygrib.desktop");
-    QFile::copy(appdir + "/usr/share/applications/xygrib.desktop",
-                 apps + "/xygrib.desktop");
+    QFile::copy(appdir + "/usr/share/applications/org.opengribs.XyGrib.desktop",
+                 apps + "/org.opengribs.XyGrib.desktop");
     const QStringList sizes = {"32x32","48x48","64x64","128x128","256x256"};
     for (const QString &s : sizes) {
         const QString dir = home + "/.local/share/icons/hicolor/" + s + "/apps";
