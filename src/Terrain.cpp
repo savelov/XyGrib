@@ -20,6 +20,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cassert>
 
 #include <QApplication>
+#include <QGuiApplication>
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
@@ -311,12 +312,18 @@ void Terrain::setMapQuality (int q) {
         quality = q;
         pleaseWait = true;
         //update();
+        // On Wayland a cursor set before the window is mapped sticks: this
+        // runs during construction, the restore is lost, and the compositor
+        // shows a busy cursor for its timeout. Skip it there.
+        const bool wayland = QGuiApplication::platformName().contains("wayland");
         QCursor oldcursor = cursor();
-        setCursor(Qt::WaitCursor);
+        if (!wayland)
+            setCursor(Qt::WaitCursor);
             drawer->gshhsReader.get()->setUserPreferredQuality(q);
             isEarthMapValid = false;
             update();
-        setCursor(oldcursor);
+        if (!wayland)
+            setCursor(oldcursor);
         pleaseWait = false;
     }
 }
