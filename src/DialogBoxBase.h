@@ -26,15 +26,15 @@ class DialogBoxBase  : public QDialog
 {
 	// will be used in the future, perhaps...
 	public:
-		DialogBoxBase (QWidget *parent=NULL) : QDialog (parent)
+		DialogBoxBase (QWidget *parent=NULL)
+			: QDialog (QGuiApplication::platformName().contains("wayland") ? nullptr : parent)
 		{
-			// On GNOME Wayland, a dialog with a parent is a transient surface:
-			// the compositor will not let the user drag its title bar (and
-			// some flag combinations drop the decorations entirely).
-			// Detach from the parent and use a full top-level window, the
-			// same pattern as MeteoTableDialog which moves correctly.
+			// On GNOME Wayland a dialog with a parent is a transient surface
+			// that cannot be dragged (and some flag sets drop the decorations).
+			// Construct it as a top-level window from the start, matching
+			// MeteoTableDialog. Do not call setParent() here: reparenting
+			// during construction crashes in libQt6Widgets on Wayland.
 			if (QGuiApplication::platformName().contains("wayland")) {
-				setParent(nullptr);
 				setWindowFlags(Qt::Window
 					| Qt::WindowTitleHint
 					| Qt::WindowSystemMenuHint

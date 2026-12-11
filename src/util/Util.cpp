@@ -867,15 +867,14 @@ QString Util::pathData()
 static void showMessageBox(QWidget *parent, QMessageBox::Icon icon,
                             const QString &title, const QString &text)
 {
-    QMessageBox box(parent);
+    const bool wayland = QGuiApplication::platformName().contains("wayland");
+    // Construct without parent on Wayland so it is a top-level window.
+    // setParent(nullptr) after construction crashes in libQt6Widgets.
+    QMessageBox box(wayland ? nullptr : parent);
     box.setWindowTitle(title);
     box.setText(text);
     box.setIcon(icon);
-    if (QGuiApplication::platformName().contains("wayland")) {
-        // Same as DialogBoxBase: detach so GNOME draws a real title bar
-        // and allows dragging. Keeping a parent makes it a transient
-        // dialog with no (or incomplete) decorations.
-        box.setParent(nullptr);
+    if (wayland) {
         box.setWindowFlags(Qt::Window
             | Qt::WindowTitleHint
             | Qt::WindowSystemMenuHint
