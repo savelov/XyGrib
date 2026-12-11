@@ -2576,7 +2576,7 @@ void MainWindow::slotCheckForUpdates()
     QString page = "/getversion.php";
     QNetworkRequest request = Util::makeNetworkRequest("http://"+Util::getServerName()+page);
     reply = networkManager->get(request);
-    connect (reply, SIGNAL(error(QNetworkReply::NetworkError)),
+    connect (reply, SIGNAL(errorOccurred(QNetworkReply::NetworkError)),
                     this, SLOT(slotNetworkError (QNetworkReply::NetworkError)));
     connect (reply, SIGNAL(finished()),
              this, SLOT(slotFinished ()));
