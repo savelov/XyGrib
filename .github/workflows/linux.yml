@@ -68,14 +68,19 @@ jobs:
       - name: Valgrind (arm64 only)
         if: runner.arch == 'ARM64'
         run: |
-          sudo apt-get install -y --no-install-recommends valgrind
+          sudo apt-get install -y --no-install-recommends valgrind weston
           export HOME=$(mktemp -d)
           export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share \
                  XDG_CACHE_HOME=$HOME/.cache
-          # Offscreen avoids the XCB platform plugin, which overflows the
-          # stack under Valgrind during display setup (a known Valgrind/X11
-          # artifact). -exit quits as soon as the event loop starts.
-          export QT_QPA_PLATFORM=offscreen
+          export XDG_RUNTIME_DIR=$(mktemp -d) && chmod 700 "$XDG_RUNTIME_DIR"
+          # Headless Weston, same as the Wayland smoke test. Native Wayland
+          # is what the exit crash was reported on; offscreen would hide it.
+          weston --backend=headless-backend.so --socket=wl-vg --idle-time=0 &
+          for i in $(seq 20); do [ -S "$XDG_RUNTIME_DIR/wl-vg" ] && break; sleep 0.5; done
+          export WAYLAND_DISPLAY=wl-vg
+          export QT_QPA_PLATFORM=wayland
+          # -exit quits as soon as the event loop starts so Valgrind sees
+          # construction and destruction on the Wayland path.
           valgrind \
             --leak-check=full \
             --show-leak-kinds=definite,indirect \
@@ -84,6 +89,7 @@ jobs:
             --log-file="$HOME/valgrind.log" \
             "$GITHUB_WORKSPACE/build/src/XyGrib" -Ini:appLanguage=en -exit \
             > "$HOME/run.log" 2>&1 || true
+          kill %1 || true
           echo "===== valgrind.log ====="
           cat "$HOME/valgrind.log" || true
           echo "===== run.log (tail) ====="
