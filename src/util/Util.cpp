@@ -872,8 +872,16 @@ static void showMessageBox(QWidget *parent, QMessageBox::Icon icon,
     box.setText(text);
     box.setIcon(icon);
     if (QGuiApplication::platformName().contains("wayland")) {
-        box.setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
-        box.setWindowModality(Qt::WindowModal);
+        // Same as DialogBoxBase: detach so GNOME draws a real title bar
+        // and allows dragging. Keeping a parent makes it a transient
+        // dialog with no (or incomplete) decorations.
+        box.setParent(nullptr);
+        box.setWindowFlags(Qt::Window
+            | Qt::WindowTitleHint
+            | Qt::WindowSystemMenuHint
+            | Qt::WindowMinimizeButtonHint
+            | Qt::WindowMaximizeButtonHint
+            | Qt::WindowCloseButtonHint);
     }
     box.exec();
 }

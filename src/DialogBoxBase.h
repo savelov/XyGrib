@@ -28,11 +28,19 @@ class DialogBoxBase  : public QDialog
 	public:
 		DialogBoxBase (QWidget *parent=NULL) : QDialog (parent)
 		{
-			// On GNOME Wayland, transient dialogs cannot be dragged by the
-			// title bar. Promote them to regular windows so they can be moved.
+			// On GNOME Wayland, a dialog with a parent is a transient surface:
+			// the compositor will not let the user drag its title bar (and
+			// some flag combinations drop the decorations entirely).
+			// Detach from the parent and use a full top-level window, the
+			// same pattern as MeteoTableDialog which moves correctly.
 			if (QGuiApplication::platformName().contains("wayland")) {
-				setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
-				setWindowModality(Qt::WindowModal);
+				setParent(nullptr);
+				setWindowFlags(Qt::Window
+					| Qt::WindowTitleHint
+					| Qt::WindowSystemMenuHint
+					| Qt::WindowMinimizeButtonHint
+					| Qt::WindowMaximizeButtonHint
+					| Qt::WindowCloseButtonHint);
 			}
 		}
 	
