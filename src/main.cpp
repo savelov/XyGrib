@@ -441,7 +441,9 @@ int main (int argc, char *argv[])
     // before exec() meant a slow DNS blocked the first frames and the
     // compositor showed a busy cursor for the whole resolver timeout.
     stage("exec");
-    QTimer::singleShot(1500, win, [win]() { win->checkUpdates(); });
+    // Automatic version check disabled while we isolate the startup busy
+    // cursor. The manual check in the Help menu still works.
+    // QTimer::singleShot(1500, win, [win]() { win->checkUpdates(); });
 
     return QApplication::exec();
 }
