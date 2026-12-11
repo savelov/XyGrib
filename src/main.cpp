@@ -22,6 +22,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QProcess>
 #include <QStringList>
 #include <QTimer>
+#include <QElapsedTimer>
 #include <QWindow>
 #include "DialogBoxBase.h"
 #include <QIcon>
@@ -73,8 +74,21 @@ static void installAppImageIcon()
                             {"-f", "-t", home + "/.local/share/icons/hicolor"});
 }
 
+
+// Startup timing. The Wayland compositor shows a busy cursor while the
+// main thread is blocked; these markers show which stage takes the time.
+static QElapsedTimer gStartupTimer;
+static void stage(const char *name)
+{
+    fprintf(stderr, "[startup] %lld ms  %s\n",
+            (long long) gStartupTimer.elapsed(), name);
+    fflush(stderr);
+}
+
 int main (int argc, char *argv[])
 {
+    gStartupTimer.start();
+    stage("main");
     // Silence a harmless Qt Wayland warning that fires when several
     // top-level surfaces compete for text-input focus.
     if (qEnvironmentVariableIsEmpty("QT_LOGGING_RULES"))
@@ -138,7 +152,9 @@ int main (int argc, char *argv[])
    //----------------------------------------------------------
     // Fonts
     //----------------------------------------------------------
+	stage("fonts");
 	Font::loadAllFonts();
+	stage("fonts done");
 
 	//----------------------------------------------------------
     // Load language
@@ -334,6 +350,7 @@ int main (int argc, char *argv[])
     //====================================================
     // Open main window
     //====================================================
+	stage("proxy");
 	Util::setApplicationProxy ();
 
 	MainWindow *win = new MainWindow (800, 600);
@@ -368,7 +385,9 @@ int main (int argc, char *argv[])
         sheet.replace("%CHECKMARK%", Util::pathImg("checkmark.png"));
         app.setStyleSheet(sheet);
     }
+    stage("show");
     win->show();
+    stage("shown");
     //-------------------------------------------------------------------
     // Open file (command line parameter or last open)
     //-------------------------------------------------------------------
@@ -397,7 +416,9 @@ int main (int argc, char *argv[])
 		}
 		if (QFile::exists(filename))
 		{
+			stage("open file");
 			win->openMeteoDataFile (filename);
+			stage("file opened");
 		}
 
 	}
@@ -419,6 +440,7 @@ int main (int argc, char *argv[])
     // Defer the version check until the window is up and idle. Doing it
     // before exec() meant a slow DNS blocked the first frames and the
     // compositor showed a busy cursor for the whole resolver timeout.
+    stage("exec");
     QTimer::singleShot(1500, win, [win]() { win->checkUpdates(); });
 
     return QApplication::exec();
