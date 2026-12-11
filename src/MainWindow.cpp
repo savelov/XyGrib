@@ -566,9 +566,16 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
     if (QGuiApplication::platformName().contains("wayland")) {
         const auto menus = menuBar->findChildren<QMenu*>();
         for (QMenu *m : menus) {
+            // Repaint the area under the menu when it closes.
             connect(m, &QMenu::aboutToHide, this, [this]() {
                 if (boardPanel) boardPanel->update();
                 if (centralWidget()) centralWidget()->update();
+            });
+            // On Wayland the menu popup often does not take keyboard focus,
+            // so arrow keys still go to the main window. Give the menu focus
+            // when it opens.
+            connect(m, &QMenu::aboutToShow, m, [m]() {
+                m->setFocus(Qt::PopupFocusReason);
             });
         }
     }

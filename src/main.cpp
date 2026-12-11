@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include <QApplication>
+#include <QIcon>
 #include <QTranslator>
 #include <QTime>
 #include <QMessageBox>
@@ -43,6 +44,15 @@ int main (int argc, char *argv[])
     // Lets GNOME/Wayland match the window to the desktop file so the
     // dock uses the Icon= entry instead of the tiny window icon.
     app.setDesktopFileName("xygrib");
+    // Application-wide icon (sun, same as Windows/macOS). The window
+    // icon is set later; this covers the taskbar before the window exists.
+    {
+        QIcon appIcon;
+        appIcon.addFile(Util::pathImg("xyGrib_sun.png"));
+        appIcon.addFile(Util::pathImg("xyGrib_128.png"));
+        appIcon.addFile(Util::pathImg("xyGrib_256.png"));
+        app.setWindowIcon(appIcon);
+    }
 
     bool foundAppData;
 

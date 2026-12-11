@@ -53,10 +53,15 @@ find "$APPDIR/usr/data" \( -name CMakeLists.txt -o -name '*.ts' -o -name Thumbs.
 
 # Sun icon (same as Windows/macOS), not the older debian wind-barb png
 cp "$SRC/data/img/xyGrib_sun.png" "$APPDIR/usr/share/icons/hicolor/32x32/apps/xygrib.png"
+cp "$SRC/data/img/xyGrib_sun.png" "$APPDIR/usr/share/icons/hicolor/32x32/apps/xygrib-sun.png"
 cp "$SRC/data/img/xyGrib_48.png"  "$APPDIR/usr/share/icons/hicolor/48x48/apps/xygrib.png"
+cp "$SRC/data/img/xyGrib_48.png"  "$APPDIR/usr/share/icons/hicolor/48x48/apps/xygrib-sun.png"
 cp "$SRC/data/img/xyGrib_64.png"  "$APPDIR/usr/share/icons/hicolor/64x64/apps/xygrib.png"
-cp "$SRC/data/img/xyGrib_128.png" "$APPDIR/usr/share/icons/hicolor/128x128/apps/xygrib.png"
-cp "$SRC/data/img/xyGrib_256.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/xygrib.png"
+cp "$SRC/data/img/xyGrib_64.png"  "$APPDIR/usr/share/icons/hicolor/64x64/apps/xygrib-sun.png"
+cp "$SRC/data/img/xyGrib_128.png"  "$APPDIR/usr/share/icons/hicolor/128x128/apps/xygrib.png"
+cp "$SRC/data/img/xyGrib_128.png"  "$APPDIR/usr/share/icons/hicolor/128x128/apps/xygrib-sun.png"
+cp "$SRC/data/img/xyGrib_256.png"  "$APPDIR/usr/share/icons/hicolor/256x256/apps/xygrib.png"
+cp "$SRC/data/img/xyGrib_256.png"  "$APPDIR/usr/share/icons/hicolor/256x256/apps/xygrib-sun.png"
 cat > "$APPDIR/usr/share/applications/xygrib.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
@@ -64,7 +69,7 @@ Name=XyGrib
 GenericName=GRIB file viewer
 Comment=Weather forecast (GRIB) viewer
 Exec=XyGrib
-Icon=xygrib
+Icon=xygrib-sun
 Terminal=false
 Categories=Science;Geoscience;Education;
 EOF
