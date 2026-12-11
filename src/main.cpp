@@ -17,6 +17,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include <QApplication>
+#include <QDir>
+#include <QFile>
 #include <QTimer>
 #include <QWindow>
 #include "DialogBoxBase.h"
@@ -53,6 +55,8 @@ int main (int argc, char *argv[])
     // shows a busy cursor the whole time.
     if (qEnvironmentVariableIsEmpty("APPIMAGE"))
         app.setDesktopFileName("xygrib");
+    else
+        installAppImageIcon();
     // Application-wide icon (sun, same as Windows/macOS). The window
     // icon is set later; this covers the taskbar before the window exists.
     {
