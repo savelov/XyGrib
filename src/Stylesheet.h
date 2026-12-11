@@ -30,7 +30,7 @@ QString styleSheetDef =
         "QCheckBox::indicator, QRadioButton::indicator{"
             "width: 14px; height: 14px; background: #ffffff; border: 1px solid #888888;}"
         "QCheckBox::indicator:checked, QRadioButton::indicator:checked{"
-            "background: #ff6600; border: 1px solid #cc5200;}"
+            "background: #000000; border: 1px solid #000000;}"
         "QCheckBox:disabled{color: #aaaaaa;}"
         "QToolBar {background: #666666;}"
         "QToolBar::separator{width: 2px; background: #aaaaaa;}"
