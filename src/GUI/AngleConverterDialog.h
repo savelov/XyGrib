@@ -23,7 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QPushButton>
 
 #include "AngleConverterWidget.h"
-#include "DialogBoxBase.h"
+#include "../DialogBoxBase.h"
 
 class AngleConverterDialog :
 		public  DialogBoxBase
