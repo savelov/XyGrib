@@ -69,18 +69,18 @@ QVariant Util::getSetting (const QString &key, const QVariant &defaultValue)
 QString Util::getSaveFileName (QWidget *parent, const QString &caption, 
 							const QString &dir, const QString &filter)
 {
-	#ifdef Q_OS_MACX
-		if ( QSysInfo::MacintoshVersion > QSysInfo::MV_10_8 )
-		{   // fix Mac OS X 10.9 (mavericks) QFileDialog bug
-			int useNative = Util::getSetting("mac_useNativeFileDialog", 999).toInt();
-			if (useNative == 999) {
-				Util::setSetting("mac_useNativeFileDialog", 0);
-				useNative = 0;
-			}
-			if (useNative == 0) {
-				return QFileDialog::getSaveFileName (parent, caption, dir, filter, 
-							0, QFileDialog::DontUseNativeDialog);
-			}
+	#ifdef Q_OS_MACOS
+		// Qt6 dropped QSysInfo::MacintoshVersion / MV_10_*. The original
+		// check forced the non-native dialog on macOS 10.9+. Qt6 only
+		// supports modern macOS, so keep the setting-based override.
+		int useNative = Util::getSetting("mac_useNativeFileDialog", 999).toInt();
+		if (useNative == 999) {
+			Util::setSetting("mac_useNativeFileDialog", 0);
+			useNative = 0;
+		}
+		if (useNative == 0) {
+			return QFileDialog::getSaveFileName (parent, caption, dir, filter, 
+						0, QFileDialog::DontUseNativeDialog);
 		}
 	#endif
 	return QFileDialog::getSaveFileName (parent, caption, dir, filter);
@@ -89,18 +89,16 @@ QString Util::getSaveFileName (QWidget *parent, const QString &caption,
 QString Util::getOpenFileName (QWidget *parent, const QString &caption, 
 							const QString &dir, const QString &filter)
 {
-	#ifdef Q_OS_MACX
-		if ( QSysInfo::MacintoshVersion > QSysInfo::MV_10_8 )
-		{   // fix Mac OS X 10.9 (mavericks) QFileDialog bug
-			int useNative = Util::getSetting("mac_useNativeFileDialog", 999).toInt();
-			if (useNative == 999) {
-				Util::setSetting("mac_useNativeFileDialog", 0);
-				useNative = 0;
-			}
-			if (useNative == 0) {
-				return QFileDialog::getOpenFileName (parent, caption, dir, filter, 
-							0, QFileDialog::DontUseNativeDialog);
-			}
+	#ifdef Q_OS_MACOS
+		// Qt6 dropped QSysInfo::MacintoshVersion / MV_10_*. See getSaveFileName.
+		int useNative = Util::getSetting("mac_useNativeFileDialog", 999).toInt();
+		if (useNative == 999) {
+			Util::setSetting("mac_useNativeFileDialog", 0);
+			useNative = 0;
+		}
+		if (useNative == 0) {
+			return QFileDialog::getOpenFileName (parent, caption, dir, filter, 
+						0, QFileDialog::DontUseNativeDialog);
 		}
 	#endif
 	return QFileDialog::getOpenFileName (parent, caption, dir, filter);

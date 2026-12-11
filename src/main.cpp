@@ -46,12 +46,12 @@ int main (int argc, char *argv[])
     Util::setSetting("AppVersion", Version::getCompleteName());
 
 
-#ifdef Q_OS_MACX
-    if ( QSysInfo::MacintoshVersion > QSysInfo::MV_10_8 )
-    {   // fix Mac OS X 10.9 (mavericks) font issue
-        // https://bugreports.qt-project.org/browse/QTBUG-32789
-        QFont::insertSubstitution(".Lucida Grande UI", "Lucida Grande");
-    }
+#ifdef Q_OS_MACOS
+    // Qt6 dropped QSysInfo::MacintoshVersion / MV_10_*. The original
+    // check applied the Mavericks font workaround on macOS 10.9+.
+    // Qt6 only supports modern macOS, so always apply it.
+    // https://bugreports.qt-project.org/browse/QTBUG-32789
+    QFont::insertSubstitution(".Lucida Grande UI", "Lucida Grande");
     // fix the "currentPath bug" in Mac OS X 10.9 (mavericks) 
     QDir::setCurrent (QDir::cleanPath(QCoreApplication::applicationDirPath()+"/../../.."));
 #endif
