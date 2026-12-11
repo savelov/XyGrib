@@ -1057,6 +1057,11 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
 		meteoFileType = terre->loadMeteoDataFile (fileName, zoom);
 		if (meteoFileType != DATATYPE_NONE)
 			Util::setSetting("gribFileName",  fileName);
+		// The progress dialog sets a wait cursor. On Wayland its restore is
+		// lost, so clear any override and let the map's cross cursor show.
+		if (wayland)
+			while (QApplication::overrideCursor())
+				QApplication::restoreOverrideCursor();
 	}
 	
 	GriddedPlotter *plotter = terre->getGriddedPlotter();
