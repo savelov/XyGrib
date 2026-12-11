@@ -36,6 +36,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 int main (int argc, char *argv[])
 {
     QApplication app(argc, argv);
+    // Lets GNOME/Wayland match the window to the desktop file so the
+    // dock uses the Icon= entry instead of the tiny window icon.
+    app.setDesktopFileName("xygrib");
 
     bool foundAppData;
 

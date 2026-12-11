@@ -40,7 +40,11 @@ fi
 
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" \
-         "$APPDIR/usr/share/icons/hicolor/32x32/apps"
+         "$APPDIR/usr/share/icons/hicolor/32x32/apps" \
+         "$APPDIR/usr/share/icons/hicolor/48x48/apps" \
+         "$APPDIR/usr/share/icons/hicolor/64x64/apps" \
+         "$APPDIR/usr/share/icons/hicolor/128x128/apps" \
+         "$APPDIR/usr/share/icons/hicolor/256x256/apps"
 install -m 755 "$BUILD/src/XyGrib" "$APPDIR/usr/bin/XyGrib"
 
 # data: maps, colours, fonts, GIS, images, translations (.qm only)
@@ -48,6 +52,8 @@ cp -r "$SRC/data" "$APPDIR/usr/data"
 find "$APPDIR/usr/data" \( -name CMakeLists.txt -o -name '*.ts' -o -name Thumbs.db \) -delete
 
 cp "$SRC/debian/xygrib.png" "$APPDIR/usr/share/icons/hicolor/32x32/apps/xygrib.png"
+cp "$SRC/data/img/xyGrib_128.png" "$APPDIR/usr/share/icons/hicolor/128x128/apps/xygrib.png"
+cp "$SRC/data/img/xyGrib_256.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/xygrib.png"
 cat > "$APPDIR/usr/share/applications/xygrib.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
@@ -137,7 +143,7 @@ if [ -d "$APPDIR/usr/plugins/tls" ] && ls "$APPDIR/usr/plugins/tls"/*.so >/dev/n
 fi
 "$TOOLS/linuxdeploy-$ARCH.AppImage" --appdir "$APPDIR" \
     --desktop-file "$APPDIR/usr/share/applications/xygrib.desktop" \
-    --icon-file "$APPDIR/usr/share/icons/hicolor/32x32/apps/xygrib.png" \
+    --icon-file "$APPDIR/usr/share/icons/hicolor/256x256/apps/xygrib.png" \
     --exclude-library 'libssl.so*' --exclude-library 'libcrypto.so*' \
     "${deploy_args[@]}" \
     --plugin qt

@@ -480,7 +480,12 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
 MainWindow::MainWindow (int w, int h, QWidget *parent)
     : QMainWindow (parent)
 {
-    setWindowIcon (QIcon (Util::pathImg("xyGrib_32.xpm")));
+    // Multi-size icon so the taskbar/dock has something larger than 32px.
+    QIcon icon;
+    icon.addFile(Util::pathImg("xyGrib_32.xpm"));
+    icon.addFile(Util::pathImg("xyGrib_128.png"));
+    icon.addFile(Util::pathImg("xyGrib_256.png"));
+    setWindowIcon(icon);
 
     maintenanceToolLocation = findMaintenanceTool(); // needed before menubar creation as MaintenanceTool menu item is conditional
     menuBar = new MenuBar(this, (maintenanceToolLocation != ""));
