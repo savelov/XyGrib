@@ -19,15 +19,32 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef DIALOGBOXBASE_H
 #define DIALOGBOXBASE_H
 
-#include <QDialog> 
+#include <QDialog>
+#include <QGuiApplication>
 
 class DialogBoxBase  : public QDialog
 {
 	// will be used in the future, perhaps...
 	public:
-		DialogBoxBase (QWidget *parent=NULL) : QDialog (parent)
-		{}
-	
+		DialogBoxBase (QWidget *parent=NULL)
+			: QDialog (QGuiApplication::platformName().contains("wayland") ? nullptr : parent)
+		{
+			// On GNOME Wayland a dialog with a parent is a transient surface
+			// and cannot be dragged. Clearing the transient parent later
+			// (in showEvent) is too late: the surface is already a dialog.
+			// Construct it top-level from the start. The exit crash that
+			// this previously caused was the aboutToQuit -> quit() re-entry,
+			// which is fixed separately; QApplication deletes these
+			// top-level widgets exactly once on shutdown.
+			if (QGuiApplication::platformName().contains("wayland")) {
+				setWindowFlags(Qt::Window
+					| Qt::WindowTitleHint
+					| Qt::WindowSystemMenuHint
+					| Qt::WindowMinimizeButtonHint
+					| Qt::WindowMaximizeButtonHint
+					| Qt::WindowCloseButtonHint);
+			}
+		}
 };
 
 

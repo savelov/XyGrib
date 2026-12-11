@@ -96,6 +96,11 @@ class Util : public QObject
 	static bool     isDirWritable (const QDir &dir);
 	static void     setApplicationProxy ();
     static QNetworkRequest makeNetworkRequest (const QString& url);
+    // On Wayland (GNOME), QMessageBox transient dialogs often cannot be
+    // dragged. These helpers promote them to regular windows so they can.
+    static void information (QWidget *parent, const QString &title, const QString &text);
+    static void warning (QWidget *parent, const QString &title, const QString &text);
+    static void critical (QWidget *parent, const QString &title, const QString &text);
 	
     //-------------------------------------------------
     static QString formatDateLong  (time_t t, bool localTime=true);

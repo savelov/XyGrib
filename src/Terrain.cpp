@@ -20,6 +20,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cassert>
 
 #include <QApplication>
+#include <QGuiApplication>
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
@@ -110,44 +111,33 @@ void Terrain::updateGraphicsParameters()
 }
 //-------------------------------------------------------
 void Terrain::createCrossCursor ()
-{            
+{
 	//---------------------------------------------------
-	// Define new cross cursor, more visible
+	// Cross cursor with a transparent background.
+	// The 2021 Wayland workaround filled a QPixmap with Qt::color0 (black)
+	// and relied on a mask. On Wayland the mask is often ignored, so the
+	// whole 32x32 square showed as a black background behind the cross.
+	// Draw into an ARGB pixmap instead: transparent everywhere except the
+	// cross, with a white halo so it stays visible on any map colour.
 	//---------------------------------------------------
-/*		* B=1 and M=1 gives black.
-		* B=0 and M=1 gives white.
-		* B=0 and M=0 gives transparent.
-		* B=1 and M=0 gives an XOR'd result.*/
-    QPixmap *crossBits = new QPixmap(32,32);
-	QBitmap *crossMask = new QBitmap(32,32);
-    crossBits->fill(Qt::color0);
- 	crossMask->clear();
-	QPainter pb (crossBits);
-	QPainter pm (crossMask);
-	QPen pen1(Qt::color1);
-	pen1.setWidth(1);
-	pb.setPen(pen1);
-	pb.drawLine(6,16, 26,16);
-	pb.drawLine(16,6, 16,26);
-	pm.setPen(pen1);
-	 // black
-	pm.drawLine(6,16, 26,16);
-	pm.drawLine(16,6, 16,26);
-	// white
-	pm.drawLine(6,15, 26,15);
-	pm.drawLine(6,17, 26,17);
-	
-	pm.drawLine(15,6, 15,26);
-	pm.drawLine(17,6, 17,26);
-	
-	pb.end();
-	pm.end();
+    QPixmap cross(32, 32);
+    cross.fill(Qt::transparent);
+    QPainter p(&cross);
+    p.setRenderHint(QPainter::Antialiasing, false);
+    // white halo
+    p.setPen(QPen(Qt::white, 3));
+    p.drawLine(6, 16, 26, 16);
+    p.drawLine(16, 6, 16, 26);
+    // black cross
+    p.setPen(QPen(Qt::black, 1));
+    p.drawLine(6, 16, 26, 16);
+    p.drawLine(16, 6, 16, 26);
+    p.end();
 
-    crossBits->setMask(*crossMask);
-    myCrossCursor = QCursor(*crossBits);
-    
+    myCrossCursor = QCursor(cross, 16, 16);
+
     int v = 180;
-    selectColor     = QColor(v,v,v);
+    selectColor = QColor(v, v, v);
     setCursor(myCrossCursor);
 }
 
@@ -322,12 +312,18 @@ void Terrain::setMapQuality (int q) {
         quality = q;
         pleaseWait = true;
         //update();
+        // On Wayland a cursor set before the window is mapped sticks: this
+        // runs during construction, the restore is lost, and the compositor
+        // shows a busy cursor for its timeout. Skip it there.
+        const bool wayland = QGuiApplication::platformName().contains("wayland");
         QCursor oldcursor = cursor();
-        setCursor(Qt::WaitCursor);
+        if (!wayland)
+            setCursor(Qt::WaitCursor);
             drawer->gshhsReader.get()->setUserPreferredQuality(q);
             isEarthMapValid = false;
             update();
-        setCursor(oldcursor);
+        if (!wayland)
+            setCursor(oldcursor);
         pleaseWait = false;
     }
 }
@@ -1106,9 +1102,11 @@ void Terrain::paintEvent(QPaintEvent *)
     if (!isResizing || !firstDrawingIsDone)
     {
 		firstDrawingIsDone = true;
-        // Draw the map and the GRIB data
-        QCursor oldcursor = cursor();
-        setCursor(Qt::WaitCursor);
+        // Draw the map and the GRIB data.
+        // Do not set a WaitCursor here. Changing the cursor inside
+        // paintEvent is unreliable on Wayland: the compositor can keep the
+        // busy cursor after the paint returns, so the pointer spins even
+        // though the map is fully drawn.
         
         // the plotter is not set while a file is being loaded: draw only the map
         if (currentFileType == DATATYPE_GRIB && griddedPlot != nullptr) {
@@ -1118,7 +1116,6 @@ void Terrain::paintEvent(QPaintEvent *)
             drawer->draw_GSHHS (pnt, mustRedraw, isEarthMapValid, proj);
         }
 		
-        setCursor(oldcursor);
 		isEarthMapValid = true;
 		mustRedraw = false;
 		pleaseWait = false;

@@ -26,8 +26,8 @@ cp -r "$SRC/data" "$DIST/data"
 find "$DIST/data" \( -name CMakeLists.txt -o -name '*.ts' -o -name Thumbs.db \) -delete
 
 # Qt plugins: Qt looks in <exe dir>\<category>
-PLUG="$P/share/qt5/plugins"
-[ -d "$PLUG" ] || PLUG="$P/lib/qt5/plugins"
+PLUG="$P/share/qt6/plugins"
+[ -d "$PLUG" ] || PLUG="$P/lib/qt6/plugins"
 for f in platforms/qwindows.dll styles/qwindowsvistastyle.dll \
          printsupport/windowsprintersupport.dll; do
     if [ -f "$PLUG/$f" ]; then
@@ -38,23 +38,41 @@ for f in platforms/qwindows.dll styles/qwindowsvistastyle.dll \
 done
 mkdir -p "$DIST/imageformats"
 cp "$PLUG"/imageformats/q{gif,ico,jpeg}.dll "$DIST/imageformats/" 2>/dev/null || true
+
+# TLS backends: Qt6 loads these as plugins (schannel preferred on Windows,
+# openssl if present). Without them QSslSocket::supportsSsl() is false and
+# every HTTPS download fails with "TLS initialization failed".
+if [ -d "$PLUG/tls" ]; then
+    mkdir -p "$DIST/tls"
+    cp "$PLUG"/tls/*.dll "$DIST/tls/" 2>/dev/null || true
+    echo "== TLS plugins bundled:"
+    ls -1 "$DIST/tls" 2>/dev/null | sed 's/^/   /' || true
+else
+    echo "warning: no $PLUG/tls (HTTPS will fail)"
+fi
+
 [ -f "$DIST/platforms/qwindows.dll" ] || { echo "qwindows.dll is required"; exit 1; }
 
 # HTTPS (DWD, NOAA, ECMWF downloads): Qt 5 either links OpenSSL or loads it
 # at run time by a fixed DLL name, which the ldd sweep would not see.
-NETDLL="$P/bin/Qt5Network.dll"
-echo "== Qt5Network.dll imports:"
+NETDLL="$P/bin/Qt6Network.dll"
+echo "== Qt6Network.dll imports:"
 objdump -p "$NETDLL" | awk '/DLL Name/ {print "   " $3}'
-echo "== OpenSSL names in Qt5Network.dll (loaded at run time if not imported):"
-strings -n 6 "$NETDLL" | grep -iE '^lib(ssl|crypto)|ssleay|libeay' | sort -u | sed 's/^/   /'
-# MSYS2's Qt 5 loads OpenSSL at run time by name (libssl-4-x64 and
-# libcrypto-4-x64 with OpenSSL 4): bundle exactly those, whatever else
-# happens to need OpenSSL.
-for n in $(strings -n 6 "$NETDLL" | grep -iE '^lib(ssl|crypto)-[0-9]' | sort -u); do
-    [ -f "$P/bin/$n.dll" ] || { echo "Qt5Network wants $n.dll, not in $P/bin"; exit 1; }
-    cp -n "$P/bin/$n.dll" "$DIST/"
-    echo "   bundled $n.dll"
-done
+echo "== OpenSSL names in Qt6Network.dll (loaded at run time if not imported):"
+# strings may be absent or Qt6 may use Schannel (no OpenSSL names); tolerate both
+if command -v strings >/dev/null 2>&1; then
+  strings -n 6 "$NETDLL" 2>/dev/null | grep -iE '^lib(ssl|crypto)|ssleay|libeay' | sort -u | sed 's/^/   /' || true
+  for n in $(strings -n 6 "$NETDLL" 2>/dev/null | grep -iE '^lib(ssl|crypto)-[0-9]' | sort -u || true); do
+      if [ -f "$P/bin/$n.dll" ]; then
+          cp -n "$P/bin/$n.dll" "$DIST/"
+          echo "   bundled $n.dll"
+      else
+          echo "   note: Qt6Network references $n.dll but it is not in $P/bin (using system TLS?)"
+      fi
+  done
+else
+  echo "   (strings not available)"
+fi
 
 # DLLs from the MSYS2 prefix, transitively, from the import tables
 # (objdump -p). Not ldd: ldd starts the program to see what it loads, and

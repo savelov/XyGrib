@@ -31,6 +31,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "Settings.h"
 #include "Util.h"
+#include <QMessageBox>
+#include <QGuiApplication>
+#include <QWindow>
 #include "Version.h"
 
 
@@ -67,18 +70,18 @@ QVariant Util::getSetting (const QString &key, const QVariant &defaultValue)
 QString Util::getSaveFileName (QWidget *parent, const QString &caption, 
 							const QString &dir, const QString &filter)
 {
-	#ifdef Q_OS_MACX
-		if ( QSysInfo::MacintoshVersion > QSysInfo::MV_10_8 )
-		{   // fix Mac OS X 10.9 (mavericks) QFileDialog bug
-			int useNative = Util::getSetting("mac_useNativeFileDialog", 999).toInt();
-			if (useNative == 999) {
-				Util::setSetting("mac_useNativeFileDialog", 0);
-				useNative = 0;
-			}
-			if (useNative == 0) {
-				return QFileDialog::getSaveFileName (parent, caption, dir, filter, 
-							0, QFileDialog::DontUseNativeDialog);
-			}
+	#ifdef Q_OS_MACOS
+		// Qt6 dropped QSysInfo::MacintoshVersion / MV_10_*. The original
+		// check forced the non-native dialog on macOS 10.9+. Qt6 only
+		// supports modern macOS, so keep the setting-based override.
+		int useNative = Util::getSetting("mac_useNativeFileDialog", 999).toInt();
+		if (useNative == 999) {
+			Util::setSetting("mac_useNativeFileDialog", 0);
+			useNative = 0;
+		}
+		if (useNative == 0) {
+			return QFileDialog::getSaveFileName (parent, caption, dir, filter, 
+						0, QFileDialog::DontUseNativeDialog);
 		}
 	#endif
 	return QFileDialog::getSaveFileName (parent, caption, dir, filter);
@@ -87,18 +90,16 @@ QString Util::getSaveFileName (QWidget *parent, const QString &caption,
 QString Util::getOpenFileName (QWidget *parent, const QString &caption, 
 							const QString &dir, const QString &filter)
 {
-	#ifdef Q_OS_MACX
-		if ( QSysInfo::MacintoshVersion > QSysInfo::MV_10_8 )
-		{   // fix Mac OS X 10.9 (mavericks) QFileDialog bug
-			int useNative = Util::getSetting("mac_useNativeFileDialog", 999).toInt();
-			if (useNative == 999) {
-				Util::setSetting("mac_useNativeFileDialog", 0);
-				useNative = 0;
-			}
-			if (useNative == 0) {
-				return QFileDialog::getOpenFileName (parent, caption, dir, filter, 
-							0, QFileDialog::DontUseNativeDialog);
-			}
+	#ifdef Q_OS_MACOS
+		// Qt6 dropped QSysInfo::MacintoshVersion / MV_10_*. See getSaveFileName.
+		int useNative = Util::getSetting("mac_useNativeFileDialog", 999).toInt();
+		if (useNative == 999) {
+			Util::setSetting("mac_useNativeFileDialog", 0);
+			useNative = 0;
+		}
+		if (useNative == 0) {
+			return QFileDialog::getOpenFileName (parent, caption, dir, filter, 
+						0, QFileDialog::DontUseNativeDialog);
 		}
 	#endif
 	return QFileDialog::getOpenFileName (parent, caption, dir, filter);
@@ -859,3 +860,41 @@ QString Util::pathData()
     return GLOB_AppDataDir + "/";
 }
 
+
+//-------------------------------------------------
+// On Wayland (especially GNOME), transient QMessageBox dialogs cannot be
+// dragged by the title bar. Promoting them to regular windows restores
+// movability while keeping them modal to the parent.
+static void showMessageBox(QWidget *parent, QMessageBox::Icon icon,
+                            const QString &title, const QString &text)
+{
+    const bool wayland = QGuiApplication::platformName().contains("wayland");
+    // Top-level on Wayland so GNOME allows dragging. A parent makes it a
+    // transient dialog surface that cannot be moved.
+    QMessageBox box(wayland ? nullptr : parent);
+    box.setWindowTitle(title);
+    box.setText(text);
+    box.setIcon(icon);
+    if (wayland) {
+        box.setWindowFlags(Qt::Window
+            | Qt::WindowTitleHint
+            | Qt::WindowSystemMenuHint
+            | Qt::WindowMinimizeButtonHint
+            | Qt::WindowMaximizeButtonHint
+            | Qt::WindowCloseButtonHint);
+    }
+    box.exec();
+}
+
+void Util::information(QWidget *parent, const QString &title, const QString &text)
+{
+    showMessageBox(parent, QMessageBox::Information, title, text);
+}
+void Util::warning(QWidget *parent, const QString &title, const QString &text)
+{
+    showMessageBox(parent, QMessageBox::Warning, title, text);
+}
+void Util::critical(QWidget *parent, const QString &title, const QString &text)
+{
+    showMessageBox(parent, QMessageBox::Critical, title, text);
+}

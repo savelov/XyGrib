@@ -17,7 +17,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include <QApplication>
-#include <QTextCodec>
+#include <QDir>
+#include <QFile>
+#include <QProcess>
+#include <QStringList>
+#include <QTimer>
+#include <QElapsedTimer>
+#include <QWindow>
+#include "DialogBoxBase.h"
+#include <QIcon>
 #include <QTranslator>
 #include <QTime>
 #include <QMessageBox>
@@ -34,9 +42,78 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "Stylesheet.h"
 
 //===========================================================
+
+// Copy the AppImage desktop file and sun icon into the user directories so
+// GNOME uses the current icon. A previous run may have left the old
+// wind-barb icon there; the dock keeps using it until it is replaced.
+static void installAppImageIcon()
+{
+    const QString appdir = qEnvironmentVariable("APPDIR");
+    if (appdir.isEmpty())
+        return;
+    const QString home = QDir::homePath();
+    const QString apps = home + "/.local/share/applications";
+    QDir().mkpath(apps);
+    QFile::remove(apps + "/xygrib.desktop");
+    QFile::copy(appdir + "/usr/share/applications/org.opengribs.XyGrib.desktop",
+                 apps + "/org.opengribs.XyGrib.desktop");
+    const QStringList sizes = {"32x32","48x48","64x64","128x128","256x256"};
+    for (const QString &s : sizes) {
+        const QString dir = home + "/.local/share/icons/hicolor/" + s + "/apps";
+        QDir().mkpath(dir);
+        const QString src = appdir + "/usr/share/icons/hicolor/" + s + "/apps/xygrib.png";
+        const QString dst = dir + "/xygrib.png";
+        QFile::remove(dst);
+        QFile::copy(src, dst);
+        QFile::remove(dir + "/xygrib-sun.png");
+        QFile::copy(src, dir + "/xygrib-sun.png");
+    }
+    // Refresh the icon cache in the background. A synchronous call here
+    // stalled startup and the compositor showed a busy cursor.
+    QProcess::startDetached("gtk-update-icon-cache",
+                            {"-f", "-t", home + "/.local/share/icons/hicolor"});
+}
+
+
+// Startup timing. The Wayland compositor shows a busy cursor while the
+// main thread is blocked; these markers show which stage takes the time.
+static QElapsedTimer gStartupTimer;
+static void stage(const char *name)
+{
+    fprintf(stderr, "[startup] %lld ms  %s\n",
+            (long long) gStartupTimer.elapsed(), name);
+    fflush(stderr);
+}
+
 int main (int argc, char *argv[])
 {
+    gStartupTimer.start();
+    stage("main");
+    // Silence a harmless Qt Wayland warning that fires when several
+    // top-level surfaces compete for text-input focus.
+    if (qEnvironmentVariableIsEmpty("QT_LOGGING_RULES"))
+        qputenv("QT_LOGGING_RULES", "qt.qpa.wayland.textinput=false");
     QApplication app(argc, argv);
+    // Lets GNOME/Wayland match the window to the desktop file so the
+    // dock uses the Icon= entry instead of the tiny window icon.
+    // Skip it inside an AppImage: the runtime already registered the
+    // desktop file, and a second registration fails with
+    // "Connection already associated with an application ID". That
+    // portal call blocks for its timeout (~15s) and the compositor
+    // shows a busy cursor the whole time.
+    if (qEnvironmentVariableIsEmpty("APPIMAGE"))
+        app.setDesktopFileName("xygrib");
+    else
+        installAppImageIcon();
+    // Application-wide icon (sun, same as Windows/macOS). The window
+    // icon is set later; this covers the taskbar before the window exists.
+    {
+        QIcon appIcon;
+        appIcon.addFile(Util::pathImg("xyGrib_sun.png"));
+        appIcon.addFile(Util::pathImg("xyGrib_128.png"));
+        appIcon.addFile(Util::pathImg("xyGrib_256.png"));
+        app.setWindowIcon(appIcon);
+    }
 
     bool foundAppData;
 
@@ -47,12 +124,12 @@ int main (int argc, char *argv[])
     Util::setSetting("AppVersion", Version::getCompleteName());
 
 
-#ifdef Q_OS_MACX
-    if ( QSysInfo::MacintoshVersion > QSysInfo::MV_10_8 )
-    {   // fix Mac OS X 10.9 (mavericks) font issue
-        // https://bugreports.qt-project.org/browse/QTBUG-32789
-        QFont::insertSubstitution(".Lucida Grande UI", "Lucida Grande");
-    }
+#ifdef Q_OS_MACOS
+    // Qt6 dropped QSysInfo::MacintoshVersion / MV_10_*. The original
+    // check applied the Mavericks font workaround on macOS 10.9+.
+    // Qt6 only supports modern macOS, so always apply it.
+    // https://bugreports.qt-project.org/browse/QTBUG-32789
+    QFont::insertSubstitution(".Lucida Grande UI", "Lucida Grande");
     // fix the "currentPath bug" in Mac OS X 10.9 (mavericks) 
     QDir::setCurrent (QDir::cleanPath(QCoreApplication::applicationDirPath()+"/../../.."));
 #endif
@@ -75,7 +152,9 @@ int main (int argc, char *argv[])
    //----------------------------------------------------------
     // Fonts
     //----------------------------------------------------------
+	stage("fonts");
 	Font::loadAllFonts();
+	stage("fonts done");
 
 	//----------------------------------------------------------
     // Load language
@@ -118,6 +197,27 @@ int main (int argc, char *argv[])
 		else if (str == "-sw")
 		{
 			shiftsWindow = true;
+		}
+		else if (str == "-exit")
+		{
+			// Quit as soon as the event loop starts. Used by the Valgrind
+			// CI job so it sees a full construct/destroy cycle.
+			QTimer::singleShot(0, &app, &QApplication::quit);
+		}
+		else if (str == "-check-wayland-dialog")
+		{
+			// CI check: a dialog on Wayland must be a top-level window with
+			// no transient parent, otherwise GNOME will not let it be dragged.
+			QTimer::singleShot(0, &app, []() {
+				DialogBoxBase dlg(nullptr);
+				dlg.setWindowTitle("wayland-check");
+				dlg.show();
+				QWindow *w = dlg.windowHandle();
+				const bool top = w && w->transientParent() == nullptr
+					&& (dlg.windowFlags() & Qt::Window);
+				fprintf(stderr, "wayland-dialog-check: %s\n", top ? "OK" : "FAIL");
+				QApplication::exit(top ? 0 : 1);
+			});
 		}
     }
 
@@ -250,6 +350,7 @@ int main (int argc, char *argv[])
     //====================================================
     // Open main window
     //====================================================
+	stage("proxy");
 	Util::setApplicationProxy ();
 
 	MainWindow *win = new MainWindow (800, 600);
@@ -277,10 +378,16 @@ int main (int argc, char *argv[])
 	//---------------------
     // dark skin?
     if (Util::getSetting("showDarkSkin", true).toBool()){
-        app.setStyleSheet(menuStyleSheetDef);
-        win->setStyleSheet(styleSheetDef);
+        // On the application, not just the window: Wayland dialogs are
+        // top-level and would not inherit a window stylesheet, so their
+        // checkboxes stayed unstyled.
+        QString sheet = menuStyleSheetDef + styleSheetDef;
+        sheet.replace("%CHECKMARK%", Util::pathImg("checkmark.png"));
+        app.setStyleSheet(sheet);
     }
+    stage("show");
     win->show();
+    stage("shown");
     //-------------------------------------------------------------------
     // Open file (command line parameter or last open)
     //-------------------------------------------------------------------
@@ -309,7 +416,9 @@ int main (int argc, char *argv[])
 		}
 		if (QFile::exists(filename))
 		{
+			stage("open file");
 			win->openMeteoDataFile (filename);
+			stage("file opened");
 		}
 
 	}
@@ -320,8 +429,38 @@ int main (int argc, char *argv[])
     }
 
 
-    // check for new versions
-    win->checkUpdates();
+    // The window is shown before exec(), so the shell never gets the
+    // "startup complete" signal and keeps the busy cursor until its own
+    // timeout. Once the loop runs, raise the window (which completes the
+    // startup notification) and clear any stuck cursor.
+    QTimer::singleShot(0, win, [win]() {
+        win->raise();
+        win->activateWindow();
+        while (QApplication::overrideCursor())
+            QApplication::restoreOverrideCursor();
+        // Leave a real cursor set. unsetCursor() means "no preference",
+        // and GNOME then keeps its startup busy cursor for its own
+        // timeout (~10s) even though the app is idle. An explicit arrow
+        // gives it a cursor to show instead.
+        win->setCursor(Qt::ArrowCursor);
+        stage("ready");
+    });
+    // Heartbeat: if these appear while the cursor spins, the app is idle
+    // and the busy cursor is the compositor's, not a blocked main thread.
+    for (int s : {1, 2, 4, 8})
+        QTimer::singleShot(s * 1000, [s]() {
+            char buf[16];
+            snprintf(buf, sizeof buf, "beat %ds", s);
+            stage(buf);
+        });
+
+    // Defer the version check until the window is up and idle. Doing it
+    // before exec() meant a slow DNS blocked the first frames and the
+    // compositor showed a busy cursor for the whole resolver timeout.
+    stage("exec");
+    // Automatic version check disabled while we isolate the startup busy
+    // cursor. The manual check in the Help menu still works.
+    // QTimer::singleShot(1500, win, [win]() { win->checkUpdates(); });
 
     return QApplication::exec();
 }

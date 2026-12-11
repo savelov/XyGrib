@@ -45,7 +45,7 @@ jobs:
           update: ${{ matrix.arch == 'x64' }}
           install: ${{ matrix.arch == 'x64' && 'zip' || '' }}
           pacboy: >-
-            ${{ matrix.arch == 'x64' && 'cc:p cmake:p ninja:p qt5-base:p proj:p libnova:p
+            ${{ matrix.arch == 'x64' && 'cc:p cmake:p ninja:p qt6-base:p qt6-5compat:p proj:p libnova:p
             openjpeg2:p libpng:p zlib:p bzip2:p libaec:p' || '' }}
 
       # New msys2-keyring with database signatures not enforced for this one
@@ -63,7 +63,7 @@ jobs:
           pacman-key --populate msys2
           pacman -Syy --noconfirm
           pkgs=""
-          for p in cc cmake ninja qt5-base proj libnova openjpeg2 libpng zlib bzip2 libaec; do
+          for p in cc cmake ninja qt6-base qt6-5compat proj libnova openjpeg2 libpng zlib bzip2 libaec; do
             pkgs="$pkgs ${MINGW_PACKAGE_PREFIX}-$p"
           done
           pacman -S --needed --noconfirm zip $pkgs

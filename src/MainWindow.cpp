@@ -19,11 +19,14 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cmath>
 
 #include <QApplication>
+#include <QTimer>
+#include <QKeyEvent>
 #include <QPushButton>
 #include <QGridLayout>
 #include <QStatusBar>
 #include <QToolBar>
 #include <QMenu>
+#include <QGuiApplication>
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QComboBox>
@@ -202,7 +205,7 @@ void MainWindow::InitActionsStatus ()
         }
     }
     if (quality < 0) {
-        QMessageBox::information (this,
+        Util::information (this,
             QString(tr("Error")),
             QString(tr("Maps not found.\n\n")
             		+tr("Check program installation."))
@@ -257,7 +260,9 @@ void MainWindow::connectSignals()
     connect(mb->acFile_Info_GRIB, SIGNAL(triggered()), this, SLOT(slotFile_Info_GRIB()));
 
 	connect(mb->acFile_Quit, SIGNAL(triggered()), this, SLOT(slotFile_Quit()));
-	connect(qApp, SIGNAL(aboutToQuit()), this, SLOT(slotFile_Quit()));
+	// Do not connect aboutToQuit to slotFile_Quit. aboutToQuit is emitted
+	// while the application is already shutting down; calling quit() again
+	// from it re-enters destruction and segfaults in libc on exit.
 
     //-------------------------------------------------------
     connect(mb->acMap_GroupQuality, SIGNAL(triggered(QAction *)),
@@ -480,7 +485,16 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
 MainWindow::MainWindow (int w, int h, QWidget *parent)
     : QMainWindow (parent)
 {
-    setWindowIcon (QIcon (Util::pathImg("xyGrib_32.xpm")));
+    reply = nullptr;
+    // Sun icon used on Windows and macOS, in several sizes so the
+    // Linux taskbar/dock has a proper image.
+    QIcon icon;
+    icon.addFile(Util::pathImg("xyGrib_sun.png"));
+    icon.addFile(Util::pathImg("xyGrib_48.png"));
+    icon.addFile(Util::pathImg("xyGrib_64.png"));
+    icon.addFile(Util::pathImg("xyGrib_128.png"));
+    icon.addFile(Util::pathImg("xyGrib_256.png"));
+    setWindowIcon(icon);
 
     maintenanceToolLocation = findMaintenanceTool(); // needed before menubar creation as MaintenanceTool menu item is conditional
     menuBar = new MenuBar(this, (maintenanceToolLocation != ""));
@@ -548,6 +562,29 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
     //--------------------------------------------------
     setMenuBar   (menuBar);
     setStatusBar (statusBar);
+
+    // On Wayland, a menu popup is a separate surface. When it closes the
+    // area underneath (especially the sunken QFrame cells of the board
+    // panel) is often not fully repainted, leaving artefacts in fields
+    // such as "Wind gust". Force a repaint of the panel and central widget
+    // when any top-level menu hides.
+    if (QGuiApplication::platformName().contains("wayland")) {
+        const auto menus = menuBar->findChildren<QMenu*>();
+        for (QMenu *m : menus) {
+            // Repaint the area under the menu when it closes.
+            connect(m, &QMenu::aboutToHide, this, [this]() {
+                if (boardPanel) boardPanel->update();
+                if (centralWidget()) centralWidget()->update();
+            });
+            // On Wayland the menu popup often does not take keyboard focus,
+            // so arrow keys still go to the main window. Give the menu focus
+            // when it opens, and again just after it is mapped.
+            connect(m, &QMenu::aboutToShow, m, [m]() {
+                m->setFocus(Qt::PopupFocusReason);
+                QTimer::singleShot(0, m, [m]() { m->setFocus(Qt::PopupFocusReason); });
+            });
+        }
+    }
 	
     //---------------------------------------------------------
 	// Menu popup : bouton droit de la souris
@@ -1005,8 +1042,11 @@ void MainWindow::setMenubarItems()
 //-------------------------------------------------
 void MainWindow::openMeteoDataFile (const QString& fileName)
 {
-	QCursor oldcursor = cursor();
-	setCursor(Qt::WaitCursor);
+	// On Wayland a wait cursor set during load sticks after the restore,
+	// so the pointer keeps spinning once the file is drawn. Skip it there.
+	const bool wayland = QGuiApplication::platformName().contains("wayland");
+	if (!wayland)
+		QApplication::setOverrideCursor(Qt::WaitCursor);
 	FileDataType meteoFileType = DATATYPE_NONE;
     colorScaleWidget->setColorScale (nullptr, DataCode());
     dateChooser->reset ();
@@ -1017,6 +1057,11 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
 		meteoFileType = terre->loadMeteoDataFile (fileName, zoom);
 		if (meteoFileType != DATATYPE_NONE)
 			Util::setSetting("gribFileName",  fileName);
+		// The progress dialog sets a wait cursor. On Wayland its restore is
+		// lost, so clear any override and let the map's cross cursor show.
+		if (wayland)
+			while (QApplication::overrideCursor())
+				QApplication::restoreOverrideCursor();
 	}
 	
 	GriddedPlotter *plotter = terre->getGriddedPlotter();
@@ -1079,7 +1124,8 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
 		dateChooser->setVisible (false);
 		menuBar->updateListeDates({} , 0);
 	}
-	setCursor(oldcursor);
+	if (!wayland)
+		QApplication::restoreOverrideCursor();
 }
 //-------------------------------------------------------
 void MainWindow::slotUseJetStreamColorMap (bool b) 
@@ -1341,7 +1387,7 @@ void MainWindow::slotOptions_Language()
 	if (lang != oldlang) {
 		Util::setSetting("appLanguage", lang);
 		if (lang == "fr")
-		{ QMessageBox::information (this,
+		{ Util::information (this,
 				QString("Changement de langue"),
 				QString("Langue : Français\n\n")
 				+ QString("Les modifications seront prises en compte\n")
@@ -1349,7 +1395,7 @@ void MainWindow::slotOptions_Language()
 				);
 		}
 		else {
-			QMessageBox::information (this,
+			Util::information (this,
 				QString("Application Language"),
 				QString("Language : "+lang+"\n\n")
 				+ QString("Please reload application to activate language.\n")
@@ -1599,7 +1645,7 @@ void MainWindow::slotHelp_Help() {
 
     return;
 
-    QMessageBox::information (this,
+    Util::information (this,
             tr("Help"),
             tr("Help is available at")
                +" https://github.com/opengribs/XyGrib/wiki/XyGrib-User-Manual"
@@ -1609,7 +1655,7 @@ void MainWindow::slotHelp_Help() {
 //-------------------------------------------------
 void MainWindow::slotHelp_APropos()
 {
-    QMessageBox::information (this,
+    Util::information (this,
             tr("About"),
             tr("XyGrib : GRIB files visualization")
             +"\n"+
@@ -1621,11 +1667,48 @@ void MainWindow::slotHelp_APropos()
 }
 //-------------------------------------------------
 void MainWindow::slotHelp_AProposQT() {
-	QMessageBox::aboutQt (this);
+	// aboutQt() creates an internal dialog we cannot flag. On Wayland that
+	// dialog is not movable, so show a regular message box instead.
+	Util::information(this, tr("About Qt"),
+		tr("This program uses Qt version %1.\n\n"
+		   "Qt is a C++ toolkit for cross-platform application development.\n\n"
+		   "Qt is available under the GNU (L)GPL and a commercial license.\n"
+		   "See https://www.qt.io for more information.")
+		.arg(QT_VERSION_STR));
 }
 
 //-------------------------------------------------
+
+//-------------------------------------------------
+// On Wayland a menu popup does not take keyboard focus, so left/right
+// never reach it and you cannot move between menus. Forward the arrow
+// keys to the active popup while one is open.
+void MainWindow::keyPressEvent(QKeyEvent *event)
+{
+    if (QGuiApplication::platformName().contains("wayland")) {
+        const auto key = event->key();
+        if (key == Qt::Key_Left || key == Qt::Key_Right
+            || key == Qt::Key_Up || key == Qt::Key_Down) {
+            const auto popups = findChildren<QMenu*>();
+            for (QMenu *m : popups) {
+                if (m->isVisible()) {
+                    QApplication::sendEvent(m, event);
+                    if (event->isAccepted())
+                        return;
+                }
+            }
+        }
+    }
+    QMainWindow::keyPressEvent(event);
+}
 void MainWindow::slotFile_Quit() {
+    // Drop an in-flight version check so its reply cannot deliver into a
+    // half-destroyed MainWindow during shutdown.
+    if (reply) {
+        reply->abort();
+        reply->deleteLater();
+        reply = nullptr;
+    }
     QApplication::quit();
 }
 //-------------------------------------------------
@@ -1678,7 +1761,7 @@ void MainWindow::slotFile_Load_GRIB ()
 //-----------------------------------------------
 void MainWindow::slotModelRectChanged(int sel)
 {
-//    QMessageBox::information(this, "Testing", QString("Selection was: %1").arg(sel));
+//    Util::information(this, "Testing", QString("Selection was: %1").arg(sel));
     if (sel == 0){
         terre->showSpecialZone(false);
         terre->slotMustRedraw();
@@ -1736,7 +1819,7 @@ void MainWindow::slotFile_Info_GRIB ()
 {
 	GriddedPlotter *plotter = terre->getGriddedPlotter();
     if (!plotter || !plotter->isReaderOk())    {
-        QMessageBox::information (this,
+        Util::information (this,
             tr("File information"),
             tr("File not loaded."));
 		return;
@@ -1744,7 +1827,7 @@ void MainWindow::slotFile_Info_GRIB ()
 	GriddedReader *reader = plotter->getReader();
 	GriddedRecord *record = reader->getFirstRecord();
     if (!record)    {
-        QMessageBox::information (this,
+        Util::information (this,
             tr("File information"),
             tr("Data error."));
 		return;
@@ -1829,7 +1912,7 @@ void MainWindow::slotFile_Info_GRIB ()
 					.arg(Util::formatDateTimeLong(reader->getFirstDate()));
 	//DBGQS(msg);
 	//--------------------------------------------------------------
-	QMessageBox::information (this,
+	Util::information (this,
 		tr("GRIB file information"),
 		msg );
 }
@@ -1907,7 +1990,7 @@ void MainWindow::slotChangeSkin(bool b)
     } else {
         Util::setSetting("showDarkSkin", false);
     }
-    QMessageBox::information(this,tr("Change Skin"),
+    Util::information(this,tr("Change Skin"),
                              tr("For skin change to take effect XyGrib needs to be restarted"));
 
 }
@@ -2565,15 +2648,22 @@ void MainWindow::checkUpdates()
 //-----------------------------------------------------
 void MainWindow::slotCheckForUpdates()
 {
-    QObject::sender();
-    QString page = "/getversion.php";
-    QNetworkRequest request = Util::makeNetworkRequest("http://"+Util::getServerName()+page);
-    reply = networkManager->get(request);
-    connect (reply, SIGNAL(error(QNetworkReply::NetworkError)),
-                    this, SLOT(slotNetworkError (QNetworkReply::NetworkError)));
-    connect (reply, SIGNAL(finished()),
-             this, SLOT(slotFinished ()));
-
+    // Resolve the host off the main thread. QNetworkAccessManager::get()
+    // does the lookup with the blocking getaddrinfo, so a slow or blocked
+    // DNS for the update server froze the UI for the resolver timeout
+    // (~15s) and the compositor showed a busy cursor the whole time.
+    const QString host = Util::getServerName();
+    QHostInfo::lookupHost(host, this, [this, host](const QHostInfo &info) {
+        if (info.error() != QHostInfo::NoError)
+            return;
+        QNetworkRequest request = Util::makeNetworkRequest("http://"+host+"/getversion.php");
+        request.setTransferTimeout(4000);
+        reply = networkManager->get(request);
+        connect(reply, &QNetworkReply::errorOccurred,
+                        this, &MainWindow::slotNetworkError);
+        connect (reply, SIGNAL(finished()),
+                 this, SLOT(slotFinished ()));
+    });
 }
 
 
@@ -2673,7 +2763,7 @@ void MainWindow::slotFinished()
     else
     {
         if (!startCheckUpdateFlag)
-            QMessageBox::information(this,tr("Version is up to date"),
+            Util::information(this,tr("Version is up to date"),
                                      tr("You have version") +" " +thisVer+" "
                                      +tr("which is the most current version"));
 

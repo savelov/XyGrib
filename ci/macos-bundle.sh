@@ -20,7 +20,7 @@ ARCH=$(uname -m)
 VERSION=$(awk -F'[ )]' '/^set\(VERSION_(MAJOR|MINOR|PATCH) /{printf "%s%s", s, $2; s="."}' \
           "$SRC/CMakeLists.txt")
 BREW=$(brew --prefix)
-QT=$(brew --prefix qt@5)
+QT=$(brew --prefix qt@6)
 
 STAGE=$(mktemp -d)
 APP="$STAGE/XyGrib.app"
@@ -32,10 +32,17 @@ cp -R "$SRC/data" "$RES/data"
 find "$RES/data" \( -name CMakeLists.txt -o -name '*.ts' -o -name Thumbs.db \) -delete
 cp "$SRC/data/img/xyGrib.icns" "$RES/"
 
-"$QT/bin/macdeployqt" "$APP" -verbose=1
+# macdeployqt aborts on optional plugins (virtualkeyboard) and some
+# Homebrew transitive libs it cannot resolve. The sweep below already
+# copies anything that is still missing, and the final check fails the
+# build if a reference does not resolve inside the bundle.
+"$QT/bin/macdeployqt" "$APP" -verbose=1 || true
 
-# Plugins XyGrib never loads (on-screen keyboards for touch input)
-rm -rf "$APP/Contents/PlugIns/virtualkeyboard" "$APP/Contents/PlugIns/platforminputcontexts"
+# Plugins XyGrib never loads. macdeployqt copies every plugin in the
+# Qt plugins directory; some of them (svg icon engine, pdf viewer,
+# virtual keyboard) pull in frameworks that Homebrew's qt@6 meta
+# package does not install, and then the rpath check fails.
+rm -rf "$APP/Contents/PlugIns/virtualkeyboard"        "$APP/Contents/PlugIns/platforminputcontexts"        "$APP/Contents/PlugIns/iconengines"        "$APP/Contents/PlugIns/pdf"        "$APP/Contents/PlugIns/imageformats/libqsvg.dylib"        "$APP/Contents/PlugIns/imageformats/libqpdf.dylib"
 
 # Libraries macdeployqt leaves out: references that still point into
 # Homebrew, and relative ones (@rpath/..., @loader_path/...) to non-Qt
