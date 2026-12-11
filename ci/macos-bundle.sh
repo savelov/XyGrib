@@ -32,7 +32,11 @@ cp -R "$SRC/data" "$RES/data"
 find "$RES/data" \( -name CMakeLists.txt -o -name '*.ts' -o -name Thumbs.db \) -delete
 cp "$SRC/data/img/xyGrib.icns" "$RES/"
 
-"$QT/bin/macdeployqt" "$APP" -verbose=1
+# macdeployqt aborts on optional plugins (virtualkeyboard) and some
+# Homebrew transitive libs it cannot resolve. The sweep below already
+# copies anything that is still missing, and the final check fails the
+# build if a reference does not resolve inside the bundle.
+"$QT/bin/macdeployqt" "$APP" -verbose=1 || true
 
 # Plugins XyGrib never loads (on-screen keyboards for touch input)
 rm -rf "$APP/Contents/PlugIns/virtualkeyboard" "$APP/Contents/PlugIns/platforminputcontexts"
