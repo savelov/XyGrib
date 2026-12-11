@@ -480,9 +480,12 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
 MainWindow::MainWindow (int w, int h, QWidget *parent)
     : QMainWindow (parent)
 {
-    // Multi-size icon so the taskbar/dock has something larger than 32px.
+    // Sun icon used on Windows and macOS, in several sizes so the
+    // Linux taskbar/dock has a proper image.
     QIcon icon;
-    icon.addFile(Util::pathImg("xyGrib_32.xpm"));
+    icon.addFile(Util::pathImg("xyGrib_sun.png"));
+    icon.addFile(Util::pathImg("xyGrib_48.png"));
+    icon.addFile(Util::pathImg("xyGrib_64.png"));
     icon.addFile(Util::pathImg("xyGrib_128.png"));
     icon.addFile(Util::pathImg("xyGrib_256.png"));
     setWindowIcon(icon);

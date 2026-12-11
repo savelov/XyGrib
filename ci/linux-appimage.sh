@@ -51,7 +51,10 @@ install -m 755 "$BUILD/src/XyGrib" "$APPDIR/usr/bin/XyGrib"
 cp -r "$SRC/data" "$APPDIR/usr/data"
 find "$APPDIR/usr/data" \( -name CMakeLists.txt -o -name '*.ts' -o -name Thumbs.db \) -delete
 
-cp "$SRC/debian/xygrib.png" "$APPDIR/usr/share/icons/hicolor/32x32/apps/xygrib.png"
+# Sun icon (same as Windows/macOS), not the older debian wind-barb png
+cp "$SRC/data/img/xyGrib_sun.png" "$APPDIR/usr/share/icons/hicolor/32x32/apps/xygrib.png"
+cp "$SRC/data/img/xyGrib_48.png"  "$APPDIR/usr/share/icons/hicolor/48x48/apps/xygrib.png"
+cp "$SRC/data/img/xyGrib_64.png"  "$APPDIR/usr/share/icons/hicolor/64x64/apps/xygrib.png"
 cp "$SRC/data/img/xyGrib_128.png" "$APPDIR/usr/share/icons/hicolor/128x128/apps/xygrib.png"
 cp "$SRC/data/img/xyGrib_256.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/xygrib.png"
 cat > "$APPDIR/usr/share/applications/xygrib.desktop" <<'EOF'
