@@ -67,9 +67,10 @@ static void installAppImageIcon()
         QFile::remove(dir + "/xygrib-sun.png");
         QFile::copy(src, dir + "/xygrib-sun.png");
     }
-    // Refresh the icon cache, otherwise the dock keeps the old (or empty) icon.
-    QProcess::execute("gtk-update-icon-cache",
-                      {"-f", "-t", home + "/.local/share/icons/hicolor"});
+    // Refresh the icon cache in the background. A synchronous call here
+    // stalled startup and the compositor showed a busy cursor.
+    QProcess::startDetached("gtk-update-icon-cache",
+                            {"-f", "-t", home + "/.local/share/icons/hicolor"});
 }
 
 int main (int argc, char *argv[])
