@@ -28,6 +28,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 AngleConverterDialog::AngleConverterDialog (QWidget *parentWindow)
 	: DialogBoxBase(parentWindow)
 {
+	setWindowTitle(tr("Angle converter"));
 	angleConverterWidget = new AngleConverterWidget(this);
 	assert(angleConverterWidget);
 	btClose = new QPushButton(tr("Close"), this);
