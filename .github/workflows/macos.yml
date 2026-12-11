@@ -29,7 +29,7 @@ jobs:
       - name: Install the build dependencies
         run: |
           brew update -q
-          brew install qt@6 proj libnova openjpeg libpng libaec ninja
+          brew install qt@6 qtsvg proj libnova openjpeg libpng libaec ninja
 
       - name: Build
         run: |

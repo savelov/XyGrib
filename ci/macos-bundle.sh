@@ -38,8 +38,11 @@ cp "$SRC/data/img/xyGrib.icns" "$RES/"
 # build if a reference does not resolve inside the bundle.
 "$QT/bin/macdeployqt" "$APP" -verbose=1 || true
 
-# Plugins XyGrib never loads (on-screen keyboards for touch input)
-rm -rf "$APP/Contents/PlugIns/virtualkeyboard" "$APP/Contents/PlugIns/platforminputcontexts"
+# Plugins XyGrib never loads. macdeployqt copies every plugin in the
+# Qt plugins directory; some of them (svg icon engine, pdf viewer,
+# virtual keyboard) pull in frameworks that Homebrew's qt@6 meta
+# package does not install, and then the rpath check fails.
+rm -rf "$APP/Contents/PlugIns/virtualkeyboard"        "$APP/Contents/PlugIns/platforminputcontexts"        "$APP/Contents/PlugIns/iconengines"        "$APP/Contents/PlugIns/pdf"        "$APP/Contents/PlugIns/imageformats/libqsvg.dylib"        "$APP/Contents/PlugIns/imageformats/libqpdf.dylib"
 
 # macdeployqt may abort before copying every Qt framework a plugin
 # references (QtSvg for the SVG icon engine, QtPdf for the PDF plugin).
