@@ -72,6 +72,7 @@ Exec=XyGrib
 Icon=xygrib-sun
 Terminal=false
 Categories=Science;Geoscience;Education;
+StartupNotify=true
 EOF
 
 # qmake tells the Qt plugin where Qt lives

@@ -429,12 +429,17 @@ int main (int argc, char *argv[])
     }
 
 
-    // On Wayland a WaitCursor set during startup can stick. Once the event
-    // loop is running, drop any override and clear the window cursor.
+    // The window is shown before exec(), so the shell never gets the
+    // "startup complete" signal and keeps the busy cursor until its own
+    // timeout. Once the loop runs, raise the window (which completes the
+    // startup notification) and clear any stuck cursor.
     QTimer::singleShot(0, win, [win]() {
+        win->raise();
+        win->activateWindow();
         while (QApplication::overrideCursor())
             QApplication::restoreOverrideCursor();
         win->unsetCursor();
+        stage("ready");
     });
 
     // Defer the version check until the window is up and idle. Doing it
