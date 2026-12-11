@@ -1039,8 +1039,8 @@ void MainWindow::setMenubarItems()
 //-------------------------------------------------
 void MainWindow::openMeteoDataFile (const QString& fileName)
 {
-	QCursor oldcursor = cursor();
-	setCursor(Qt::WaitCursor);
+	// Override cursor: setCursor on the window sticks on Wayland.
+	QApplication::setOverrideCursor(Qt::WaitCursor);
 	FileDataType meteoFileType = DATATYPE_NONE;
     colorScaleWidget->setColorScale (nullptr, DataCode());
     dateChooser->reset ();
@@ -1113,7 +1113,7 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
 		dateChooser->setVisible (false);
 		menuBar->updateListeDates({} , 0);
 	}
-	setCursor(oldcursor);
+	QApplication::restoreOverrideCursor();
 }
 //-------------------------------------------------------
 void MainWindow::slotUseJetStreamColorMap (bool b) 

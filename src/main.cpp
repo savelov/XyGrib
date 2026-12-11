@@ -346,5 +346,13 @@ int main (int argc, char *argv[])
     // check for new versions
     win->checkUpdates();
 
+    // On Wayland a WaitCursor set during startup can stick. Once the event
+    // loop is running, drop any override and clear the window cursor.
+    QTimer::singleShot(0, win, [win]() {
+        while (QApplication::overrideCursor())
+            QApplication::restoreOverrideCursor();
+        win->unsetCursor();
+    });
+
     return QApplication::exec();
 }
