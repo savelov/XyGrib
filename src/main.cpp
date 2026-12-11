@@ -35,6 +35,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //===========================================================
 int main (int argc, char *argv[])
 {
+    // Silence a harmless Qt Wayland warning that fires when several
+    // top-level surfaces compete for text-input focus.
+    if (qEnvironmentVariableIsEmpty("QT_LOGGING_RULES"))
+        qputenv("QT_LOGGING_RULES", "qt.qpa.wayland.textinput=false");
     QApplication app(argc, argv);
     // Lets GNOME/Wayland match the window to the desktop file so the
     // dock uses the Icon= entry instead of the tiny window icon.

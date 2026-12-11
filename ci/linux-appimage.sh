@@ -119,6 +119,13 @@ cat > "$APPDIR/apprun-hooks/xygrib-wayland.sh" <<'HOOK'
 if [ -z "$QT_QPA_PLATFORM" ] && [ -n "$WAYLAND_DISPLAY" ]; then
     export QT_QPA_PLATFORM="wayland;xcb"
 fi
+# Harmless Qt Wayland noise: text-input-v3 warns when several top-level
+# surfaces (main window + dialogs) compete for focus. Silence the category.
+if [ -z "$QT_LOGGING_RULES" ]; then
+    export QT_LOGGING_RULES="qt.qpa.wayland.textinput=false"
+else
+    export QT_LOGGING_RULES="$QT_LOGGING_RULES;qt.qpa.wayland.textinput=false"
+fi
 HOOK
 
 
