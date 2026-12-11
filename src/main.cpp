@@ -438,11 +438,11 @@ int main (int argc, char *argv[])
         win->activateWindow();
         while (QApplication::overrideCursor())
             QApplication::restoreOverrideCursor();
-        // Force a normal cursor. On Wayland the compositor can keep its
-        // own busy cursor after startup; setting one explicitly overrides it.
-        QApplication::setOverrideCursor(Qt::ArrowCursor);
-        QApplication::restoreOverrideCursor();
-        win->unsetCursor();
+        // Leave a real cursor set. unsetCursor() means "no preference",
+        // and GNOME then keeps its startup busy cursor for its own
+        // timeout (~10s) even though the app is idle. An explicit arrow
+        // gives it a cursor to show instead.
+        win->setCursor(Qt::ArrowCursor);
         stage("ready");
     });
     // Heartbeat: if these appear while the cursor spins, the app is idle
