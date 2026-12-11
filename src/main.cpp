@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include <QApplication>
+#include <QTimer>
 #include <QIcon>
 #include <QTranslator>
 #include <QTime>
@@ -134,6 +135,12 @@ int main (int argc, char *argv[])
 		else if (str == "-sw")
 		{
 			shiftsWindow = true;
+		}
+		else if (str == "-exit")
+		{
+			// Quit as soon as the event loop starts. Used by the Valgrind
+			// CI job so it sees a full construct/destroy cycle.
+			QTimer::singleShot(0, &app, &QApplication::quit);
 		}
     }
 

@@ -65,6 +65,26 @@ jobs:
             -DCMAKE_C_FLAGS="$FLAGS" -DCMAKE_CXX_FLAGS="$FLAGS"
           cmake --build build
 
+      - name: Valgrind (arm64 only)
+        if: runner.arch == 'ARM64'
+        run: |
+          sudo apt-get install -y --no-install-recommends valgrind
+          export HOME=$(mktemp -d)
+          export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share                  XDG_CACHE_HOME=$HOME/.cache
+          # Stay in the workspace so the binary finds data/. -exit quits as
+          # soon as the event loop starts, so Valgrind sees construct and
+          # destroy. Release binary is fine; stack traces are less precise.
+          xvfb-run -a valgrind             --leak-check=full             --show-leak-kinds=definite,indirect             --track-origins=yes             --error-exitcode=99             --log-file="$HOME/valgrind.log"             "$GITHUB_WORKSPACE/build/src/XyGrib" -Ini:appLanguage=en -exit             > "$HOME/run.log" 2>&1 || true
+          echo "===== valgrind.log ====="
+          cat "$HOME/valgrind.log" || true
+          echo "===== run.log (tail) ====="
+          tail -40 "$HOME/run.log" || true
+          if grep -q "ERROR SUMMARY: [1-9]" "$HOME/valgrind.log"; then
+            echo "Valgrind reported errors"
+            exit 1
+          fi
+          echo "Valgrind: no errors"
+
       - name: Package the AppImage
         run: ci/linux-appimage.sh build dist
 
