@@ -20,20 +20,22 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define DIALOGBOXBASE_H
 
 #include <QDialog>
+#include <QShowEvent>
 #include <QGuiApplication>
+#include <QWindow>
 
 class DialogBoxBase  : public QDialog
 {
 	// will be used in the future, perhaps...
 	public:
 		DialogBoxBase (QWidget *parent=NULL)
-			: QDialog (QGuiApplication::platformName().contains("wayland") ? nullptr : parent)
+			: QDialog (parent)
 		{
 			// On GNOME Wayland a dialog with a parent is a transient surface
-			// that cannot be dragged (and some flag sets drop the decorations).
-			// Construct it as a top-level window from the start, matching
-			// MeteoTableDialog. Do not call setParent() here: reparenting
-			// during construction crashes in libQt6Widgets on Wayland.
+			// that cannot be dragged. Promote it to a regular window, but
+			// keep the QObject parent so Qt deletes it exactly once on exit
+			// (constructing with a null parent made these top-level widgets
+			// and they crashed in libc during shutdown).
 			if (QGuiApplication::platformName().contains("wayland")) {
 				setWindowFlags(Qt::Window
 					| Qt::WindowTitleHint
@@ -43,7 +45,18 @@ class DialogBoxBase  : public QDialog
 					| Qt::WindowCloseButtonHint);
 			}
 		}
-	
+
+	protected:
+		void showEvent(QShowEvent *event) override
+		{
+			QDialog::showEvent(event);
+			// Drop the transient relationship so GNOME allows dragging,
+			// without giving up the parent used for cleanup.
+			if (QGuiApplication::platformName().contains("wayland")) {
+				if (QWindow *w = windowHandle())
+					w->setTransientParent(nullptr);
+			}
+		}
 };
 
 

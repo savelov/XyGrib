@@ -33,6 +33,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "Util.h"
 #include <QMessageBox>
 #include <QGuiApplication>
+#include <QWindow>
 #include "Version.h"
 
 
@@ -868,9 +869,9 @@ static void showMessageBox(QWidget *parent, QMessageBox::Icon icon,
                             const QString &title, const QString &text)
 {
     const bool wayland = QGuiApplication::platformName().contains("wayland");
-    // Construct without parent on Wayland so it is a top-level window.
-    // setParent(nullptr) after construction crashes in libQt6Widgets.
-    QMessageBox box(wayland ? nullptr : parent);
+    // Keep the parent for ownership. On Wayland, promote to a regular
+    // window and drop the transient parent so GNOME allows dragging.
+    QMessageBox box(parent);
     box.setWindowTitle(title);
     box.setText(text);
     box.setIcon(icon);
@@ -882,6 +883,9 @@ static void showMessageBox(QWidget *parent, QMessageBox::Icon icon,
             | Qt::WindowMaximizeButtonHint
             | Qt::WindowCloseButtonHint);
     }
+    if (wayland)
+        if (QWindow *w = box.windowHandle())
+            w->setTransientParent(nullptr);
     box.exec();
 }
 
