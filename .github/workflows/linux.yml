@@ -160,12 +160,21 @@ jobs:
           timeout 20 "$app" -Ini:appLanguage=en > run.log 2>&1
           rc=$?
           set -e
-          kill %1 || true
           cat run.log
           [ "$rc" -eq 124 ] || { echo "XyGrib exited early with code $rc"; exit 1; }
           grep -q "xdg-shell\|xdg_toplevel" run.log \
             || { echo "XyGrib did not run as a Wayland client"; exit 1; }
           echo "OK: runs natively on Wayland"
+
+          # Dialog movability: on Wayland a dialog must be top-level with no
+          # transient parent, or GNOME will not let it be dragged. Run while
+          # Weston is still up, through the AppImage so data/ is found.
+          timeout 20 "$app" -Ini:appLanguage=en -check-wayland-dialog > dlg.log 2>&1 || true
+          cat dlg.log
+          kill %1 || true
+          grep -q "wayland-dialog-check: OK" dlg.log \
+            || { echo "Wayland dialog is not top-level (not draggable)"; exit 1; }
+          echo "OK: Wayland dialog is top-level"
 
       # HTTPS from the packaged Qt (XyGrib downloads GRIBs over https). Ubuntu's
       # Qt 5 loads the system OpenSSL 3 at run time, as it will on the user's

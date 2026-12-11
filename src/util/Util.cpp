@@ -869,9 +869,9 @@ static void showMessageBox(QWidget *parent, QMessageBox::Icon icon,
                             const QString &title, const QString &text)
 {
     const bool wayland = QGuiApplication::platformName().contains("wayland");
-    // Keep the parent for ownership. On Wayland, promote to a regular
-    // window and drop the transient parent so GNOME allows dragging.
-    QMessageBox box(parent);
+    // Top-level on Wayland so GNOME allows dragging. A parent makes it a
+    // transient dialog surface that cannot be moved.
+    QMessageBox box(wayland ? nullptr : parent);
     box.setWindowTitle(title);
     box.setText(text);
     box.setIcon(icon);
@@ -883,9 +883,6 @@ static void showMessageBox(QWidget *parent, QMessageBox::Icon icon,
             | Qt::WindowMaximizeButtonHint
             | Qt::WindowCloseButtonHint);
     }
-    if (wayland)
-        if (QWindow *w = box.windowHandle())
-            w->setTransientParent(nullptr);
     box.exec();
 }
 

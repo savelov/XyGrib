@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <QApplication>
 #include <QTimer>
+#include "DialogBoxBase.h"
 #include <QIcon>
 #include <QTranslator>
 #include <QTime>
@@ -141,6 +142,21 @@ int main (int argc, char *argv[])
 			// Quit as soon as the event loop starts. Used by the Valgrind
 			// CI job so it sees a full construct/destroy cycle.
 			QTimer::singleShot(0, &app, &QApplication::quit);
+		}
+		else if (str == "-check-wayland-dialog")
+		{
+			// CI check: a dialog on Wayland must be a top-level window with
+			// no transient parent, otherwise GNOME will not let it be dragged.
+			QTimer::singleShot(0, &app, []() {
+				DialogBoxBase dlg(nullptr);
+				dlg.setWindowTitle("wayland-check");
+				dlg.show();
+				QWindow *w = dlg.windowHandle();
+				const bool top = w && w->transientParent() == nullptr
+					&& (dlg.windowFlags() & Qt::Window);
+				fprintf(stderr, "wayland-dialog-check: %s\n", top ? "OK" : "FAIL");
+				QApplication::exit(top ? 0 : 1);
+			});
 		}
     }
 
