@@ -173,6 +173,8 @@ jobs:
           timeout 20 "$app" -Ini:appLanguage=en -check-wayland-dialog > dlg.log 2>&1 || true
           cat dlg.log
           kill %1 || true
+          grep -q "^wayland-save-check: .*: OK$" dlg.log \
+            || { echo "Typing a file name in the save dialog failed"; exit 1; }
           grep -q "^wayland-dialog-check: .*: OK$" dlg.log \
             || { echo "Wayland modal dialog check failed (see WaylandDialogs.h)"; exit 1; }
           echo "OK: modal dialog is a movable transient dialog, input to the main window blocked"

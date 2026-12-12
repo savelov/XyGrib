@@ -81,7 +81,7 @@ if ! grep -q "window-created" "$HOME/shell.log"; then
     grep -v "^\[" "$LOG" 2>/dev/null | grep -v "^\s*$" | tail -30
     ldd "$HOME"/../appimage_extracted_*/usr/bin/XyGrib 2>/dev/null | grep "not found"
 fi
-grep -E "^XDG_ACTIVATION|wayland-dialog-check|menu-check|wl_pointer#[0-9]+\.(enter|button)|xdg_dialog|xdg_activation|xdg_popup|\.grab\(|popup_done|wl_keyboard#[0-9]+\.(enter|leave|key)" "$LOG" \
+grep -E "^XDG_ACTIVATION|wayland-dialog-check|wayland-save-check|menu-check|wl_pointer#[0-9]+\.(enter|button)|xdg_dialog|xdg_activation|xdg_popup|\.grab\(|popup_done|wl_keyboard#[0-9]+\.(enter|leave|key)" "$LOG" \
     | grep -v "global(" | cut -c1-160 | head -60
 
 case "$MODE" in
@@ -108,6 +108,8 @@ dialog)
         || { echo "FAIL: the modal dialog cannot be moved on GNOME"; exit 1; }
     grep -q "^wayland-dialog-check: .*: OK$" "$LOG" \
         || { echo "FAIL: dialog self-check"; exit 1; }
+    grep -q "^wayland-save-check: .*: OK$" "$LOG" \
+        || { echo "FAIL: typing a file name in the save dialog"; exit 1; }
     echo "OK: the modal dialog can be moved, input to the main window is blocked"
     exit 0 ;;
 dialog-native)

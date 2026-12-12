@@ -103,11 +103,16 @@ bool WaylandDialogs::blocks(QObject *receiver) const
         return false;
     if (isInside(receiver, dialog))
         return false;
-    // A tooltip or popup of another window stays harmless, but menus of
-    // blocked windows must not open: only let pure tooltips through.
-    if (QWidget *w = qobject_cast<QWidget *>(receiver))
-        if (w->window()->windowType() == Qt::ToolTip)
+    // Popups and tooltips: while a modal dialog is open they can only have
+    // been opened from it (input elsewhere is dropped), but they often have
+    // no parent: a line edit's completion list (QCompleter) is a parentless
+    // popup, and while it is shown Qt sends every key to it. Blocking it
+    // made typing a file name in QFileDialog impossible.
+    if (QWidget *w = qobject_cast<QWidget *>(receiver)) {
+        const Qt::WindowType type = w->window()->windowType();
+        if (type == Qt::Popup || type == Qt::ToolTip)
             return false;
+    }
     return true;
 }
 

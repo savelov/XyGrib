@@ -26,6 +26,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QStringList>
 #include <QTimer>
 #include <QPushButton>
+#include <QLineEdit>
+#include <QFileDialog>
 #include <QCheckBox>
 #include <QMenuBar>
 #include <QMenu>
@@ -591,7 +593,65 @@ int main (int argc, char *argv[])
                         transient && nonModal && blocking && input && checkmark ? "OK" : "FAIL");
                 fflush(stderr);
             });
-            QTimer::singleShot(8000, &dlg, &QDialog::accept);
+            // The save dialog as DialogLoadGRIB opens it, from inside its own
+            // modal dialog: parentless, a suggested name, files that make the
+            // completion popup appear while typing. Type a new name and Enter.
+            QTimer::singleShot(2500, &dlg, [&dlg]() {
+                const QString dir = QDir::tempPath() + "/xygrib-check-save";
+                QDir().mkpath(dir);
+                for (const char *f : {"typed_1.grb2", "typed_2.grb2", "typed_3.grb2"}) {
+                    QFile file(dir + "/" + f);
+                    file.open(QIODevice::WriteOnly);
+                }
+                QString prefilled = "?", typedText = "?";
+                int popups = 0;
+                QTimer::singleShot(1500, &dlg, [&prefilled, &typedText, &popups]() {
+                    QFileDialog *fd = nullptr;
+                    for (QWidget *w : QApplication::topLevelWidgets())
+                        if (auto *f = qobject_cast<QFileDialog *>(w); f && f->isVisible())
+                            fd = f;
+                    QLineEdit *edit = fd ? fd->findChild<QLineEdit *>("fileNameEdit") : nullptr;
+                    if (!fd || !edit || !fd->windowHandle()) {
+                        fprintf(stderr, "wayland-save-check: no file dialog\n");
+                        if (fd) fd->reject();
+                        return;
+                    }
+                    prefilled = edit->text();
+                    edit->setFocus();
+                    edit->selectAll();
+                    QWindow *w = fd->windowHandle();
+                    auto key = [w](int k, const QString &text) {
+                        QKeyEvent press(QEvent::KeyPress, k, Qt::NoModifier, text);
+                        QKeyEvent release(QEvent::KeyRelease, k, Qt::NoModifier, text);
+                        QCoreApplication::sendEvent(w, &press);
+                        QCoreApplication::sendEvent(w, &release);
+                        QCoreApplication::processEvents();
+                    };
+                    for (QChar c : QString("typed_new.grb2")) {
+                        key(c.isLetter() ? Qt::Key_A + (c.toLower().unicode() - 'a')
+                                         : c.unicode(), QString(c));
+                        for (QWidget *t : QApplication::topLevelWidgets())
+                            if (t->isVisible() && t->windowType() == Qt::Popup)
+                                popups++;
+                    }
+                    typedText = edit->text();
+                    // Enter closes the completion popup if one is open, then saves
+                    key(Qt::Key_Return, "\r");
+                    if (fd->isVisible())
+                        key(Qt::Key_Return, "\r");
+                });
+                const QString result = QFileDialog::getSaveFileName(
+                        nullptr, "Save GRIB file", dir + "/suggested.grb2", QString(),
+                        nullptr, QFileDialog::DontUseNativeDialog);
+                const bool ok = prefilled == "suggested.grb2" && typedText == "typed_new.grb2"
+                                && result.endsWith("/typed_new.grb2");
+                fprintf(stderr, "wayland-save-check: prefilled=\"%s\" typed=\"%s\" popups-seen=%d "
+                                "result=\"%s\": %s\n", qPrintable(prefilled), qPrintable(typedText),
+                        popups, qPrintable(result), ok ? "OK" : "FAIL");
+                fflush(stderr);
+                dlg.accept();
+            });
+            QTimer::singleShot(30000, &dlg, &QDialog::accept);
             dlg.exec();
             fprintf(stderr, "wayland-dialog-check: dialog closed, input-blocked=%d\n",
                     WaylandDialogs::instance() && WaylandDialogs::instance()->blocks(win));
