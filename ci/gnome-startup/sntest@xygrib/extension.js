@@ -4,6 +4,7 @@
 // While a startup sequence is pending, GNOME shows the busy (spinning) cursor.
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
+import Clutter from 'gi://Clutter';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 export default class SnTest extends Extension {
@@ -14,9 +15,34 @@ export default class SnTest extends Extension {
         const tracker = Shell.WindowTracker.get_default();
         tracker.connect('startup-sequence-changed', (_o, seq) =>
             log(`sequence ${seq.get_id()} completed=${seq.get_completed()}`));
+        // A virtual mouse, so the application gets pointer focus and sets
+        // its cursor as it would under a real mouse.
+        const seat = Clutter.get_default_backend().get_default_seat();
+        const mouse = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        const moveTo = (x, y) => mouse.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
+        moveTo(5, 5);
         global.display.connect('window-created', (_d, w) => {
             log(`window-created title=${w.get_title()} wm_class=${w.get_wm_class()}`);
-            w.connect('notify::wm-class', () => log(`window app_id/wm_class=${w.get_wm_class()} -> app=${tracker.get_window_app(w)?.get_id()}`));
+            w.connect('notify::wm-class', () => log(`window app_id/wm_class=${w.get_wm_class()}`));
+        });
+        // Every second hover the centre of the largest window (the main
+        // window), moving a little so the application sees motion.
+        let k = 0;
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+            const wins = global.get_window_actors().map(a => a.get_meta_window());
+            let best = null, area = 0;
+            for (const w of wins) {
+                const r = w.get_frame_rect();
+                if (r.width * r.height > area) { area = r.width * r.height; best = w; }
+            }
+            if (best) {
+                const r = best.get_frame_rect();
+                const x = r.x + r.width / 2 + (k % 2 ? 20 : -20), y = r.y + r.height / 2;
+                moveTo(x, y);
+                if (k % 5 === 0)
+                    log(`pointer at ${x},${y} over "${best.get_title()}" (${wins.length} windows)`);
+            }
+            return ++k < 60;
         });
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => {
             const app = Shell.AppSystem.get_default().lookup_app(id);

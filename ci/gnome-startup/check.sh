@@ -16,7 +16,7 @@ cat > "$HOME/launch.sh" <<EOF
 #!/bin/sh
 echo "XDG_ACTIVATION_TOKEN=\${XDG_ACTIVATION_TOKEN:-<unset>} DESKTOP_STARTUP_ID=\${DESKTOP_STARTUP_ID:-<unset>}" > "$LOG"
 export APPIMAGE_EXTRACT_AND_RUN=1 WAYLAND_DEBUG=1
-exec "$APP" -Ini:appLanguage=en >> "$LOG" 2>&1
+exec "$APP" -Ini:appLanguage=en $HERE/test.grib2 >> "$LOG" 2>&1
 EOF
 chmod +x "$HOME/launch.sh"
 cat > "$XDG_DATA_HOME/applications/sntest-app.desktop" <<EOF
@@ -32,9 +32,12 @@ gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell enabled-extensions \"['sntest@xygrib']\"
 timeout $SECS gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800 --sm-disable
 " > "$HOME/shell.log" 2>&1
+cp "$HOME/shell.log" /tmp/gnome-startup-shell.log 2>/dev/null; cp "$LOG" /tmp/gnome-startup-app.log 2>/dev/null
 echo "== GNOME Shell"
-grep -E "\[sntest\]|JS ERROR" "$HOME/shell.log"
+grep -E "\[sntest\]|JS ERROR|Extension sntest" "$HOME/shell.log"
 echo "== application (environment, [startup] markers, Wayland activation and app id)"
-grep -E "^XDG_ACTIVATION|\[startup\]|xdg_activation|set_app_id|xdg_toplevel@[0-9]+\.set_title|wl_pointer@[0-9]+\.set_cursor" "$LOG" \
-    | grep -v "^\[.*\] *wl_pointer.*set_cursor.*nil" | awk '!(/set_cursor/ && c++ > 5)' | cut -c1-200
+# cursor shapes (wp_cursor_shape_device_v1): 1 default, 5 progress,
+# 6 wait, 8 crosshair; set_cursor is a picture cursor (the map's cross)
+grep -E "^XDG_ACTIVATION|\[startup\]|xdg_activation|set_app_id|wl_pointer@[0-9]+\.(enter|leave)|set_shape|wl_pointer@[0-9]+\.set_cursor|wp_cursor_shape_manager" "$LOG" \
+    | grep -v "global(" | cut -c1-160 | head -120
 grep -q "pending startup sequences: 0" "$HOME/shell.log"
