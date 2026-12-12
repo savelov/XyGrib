@@ -490,7 +490,7 @@ int main (int argc, char *argv[])
             QMenuBar *bar = nullptr;
             bool opened = false;
             bool eventFilter(QObject *o, QEvent *e) override {
-                if (!opened && bar && e->type() == QEvent::KeyPress && o == bar->window()
+                if (!opened && bar && e->type() == QEvent::KeyPress && o->isWidgetType()
                         && static_cast<QKeyEvent *>(e)->key() == Qt::Key_Down) {
                     opened = true;
                     bar->setActiveAction(bar->actions().value(0));
