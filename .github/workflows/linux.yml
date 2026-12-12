@@ -189,6 +189,22 @@ jobs:
           # Control: with GNOME's own modal handling the dialog is attached
           MODE=dialog-native ci/gnome-startup/check.sh dist/*.AppImage 25
 
+      # The same checks on the GNOME of Ubuntu 26.04. GNOME 47 and later
+      # attach modal dialogs announced with xdg_dialog_v1 (GNOME 46 above
+      # does not know that protocol, so there the control cannot fail).
+      - name: GNOME checks on Ubuntu 26.04
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w ubuntu:26.04 bash -c '
+            set -e
+            apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+              gnome-shell dbus-user-session dbus-daemon libfuse2t64 >/dev/null
+            gnome-shell --version
+            mkdir -p /run/dbus && dbus-daemon --system --fork
+            ci/gnome-startup/check.sh dist/*.AppImage 40
+            MODE=dialog ci/gnome-startup/check.sh dist/*.AppImage 25
+            MODE=dialog-native ci/gnome-startup/check.sh dist/*.AppImage 25'
+
       # HTTPS from the packaged Qt (XyGrib downloads GRIBs over https). Ubuntu's
       # Qt 5 loads the system OpenSSL 3 at run time, as it will on the user's
       # machine; the test program uses the Qt libraries inside the AppImage.
