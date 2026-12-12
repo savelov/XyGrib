@@ -235,7 +235,10 @@ void SelfTest::checkRender ()
         report["render"] = r;
         return;
     }
-    // Same view and layers everywhere, whatever the saved settings
+    // Same view and layers everywhere, whatever the saved settings. The
+    // projection fits the area to its screen size, which is the main
+    // window's and differs between systems: give it the image size first.
+    win->proj->setScreenSize(900, 600);
     win->proj->setVisibleArea(-12, 36, 30, 66);
     win->terre->setColorMapData(DataCode(GRB_TEMP, LV_ABOV_GND, 2));
     win->terre->setDrawIsobars(true);
