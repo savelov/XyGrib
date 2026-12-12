@@ -6,9 +6,8 @@ name: windows
 # Packaging: ci/windows-bundle.sh.
 
 on:
-  push:
-    branches: ['**']      # tags go through release.yml, which calls this
-  pull_request:
+  # pushes and pull requests go through ci.yml (all platforms, then a
+  # comparison of their self-tests), tags through release.yml
   workflow_dispatch:
   workflow_call:
 
@@ -129,6 +128,30 @@ jobs:
           Pop-Location
           Remove-Item "$($dir.FullName)\ssltest.exe"
           if ($rc -ne 0) { throw "HTTPS check failed ($rc)" }
+
+      # Same functional checks on every platform; ci.yml compares the reports
+      - name: Self-test
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          $dir = Get-ChildItem dist -Directory | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP "selftest-windows-${{ matrix.arch }}"
+          $grib = Join-Path $PWD "ci\gnome-startup\test.grib2"
+          $env:PATH = "C:\Windows\System32;C:\Windows"
+          $p = Start-Process -FilePath "$($dir.FullName)\XyGrib.exe" `
+                 -ArgumentList "-Ini:appLanguage=en", "`"-selftest:$out`"", "`"-selftest-grib:$grib`"" `
+                 -WorkingDirectory $env:RUNNER_TEMP -PassThru
+          if (-not $p.WaitForExit(1000 * 1000)) { Stop-Process -Id $p.Id -Force; Write-Host "timed out" }
+          Write-Host "exit code $($p.ExitCode)"
+          if (-not (Test-Path "$out\report.json")) { throw "no report.json" }
+          "SELFTEST_DIR=$out" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-windows-${{ matrix.arch }}
+          path: ${{ env.SELFTEST_DIR }}
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:

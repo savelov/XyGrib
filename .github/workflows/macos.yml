@@ -9,9 +9,8 @@ name: macos
 # this job needs Qt 5 from elsewhere, or XyGrib ported to Qt 6.
 
 on:
-  push:
-    branches: ['**']      # tags go through release.yml, which calls this
-  pull_request:
+  # pushes and pull requests go through ci.yml (all platforms, then a
+  # comparison of their self-tests), tags through release.yml
   workflow_dispatch:
   workflow_call:
 
@@ -102,6 +101,34 @@ jobs:
           [ $rc -eq 0 ] || { echo "HTTPS check failed (exit code $rc)"; exit 1; }
           grep -q "check.app/Contents/Frameworks/QtNetwork" dyld.log \
             || { echo "the check did not use the bundled Qt"; exit 1; }
+
+      # Same functional checks on every platform; ci.yml compares the reports
+      - name: Self-test
+        timeout-minutes: 20
+        run: |
+          out=$RUNNER_TEMP/selftest-macos-arm64
+          app=$(cd dist && pwd)/XyGrib.app; grib=$PWD/ci/gnome-startup/test.grib2
+          export HOME=$(mktemp -d)
+          export CFFIXED_USER_HOME=$HOME
+          cd "$(mktemp -d)"
+          set +e
+          "$app/Contents/MacOS/XyGrib" -Ini:appLanguage=en "-selftest:$out" "-selftest-grib:$grib" > selftest.log 2>&1 &
+          pid=$!
+          for i in $(seq 1000); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          kill $pid 2>/dev/null
+          wait $pid; echo "exit code $?"
+          set -e
+          grep "^selftest:" selftest.log || tail -40 selftest.log
+          cp selftest.log "$out/" || true
+          test -f "$out/report.json"
+          echo "SELFTEST_DIR=$out" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-macos-arm64
+          path: ${{ env.SELFTEST_DIR }}
+          if-no-files-found: warn
 
       # One file: GitHub's artifact zip would break the symlinks and the
       # signature of a bare .app.

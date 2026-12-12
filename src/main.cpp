@@ -36,6 +36,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QWindow>
 #include "DialogBoxBase.h"
 #include "WaylandDialogs.h"
+#include "SelfTest.h"
 #include <QIcon>
 #include <QTranslator>
 #include <QTime>
@@ -161,6 +162,7 @@ int main (int argc, char *argv[])
 {
     bool checkWaylandDialog = false;
     bool checkMenuKeys = false;
+    QString selfTestDir, selfTestGrib;
     // Silence a harmless Qt Wayland warning that fires when several
     // top-level surfaces compete for text-input focus.
     if (qEnvironmentVariableIsEmpty("QT_LOGGING_RULES"))
@@ -275,6 +277,16 @@ int main (int argc, char *argv[])
 			// Quit as soon as the event loop starts. Used by the Valgrind
 			// CI job so it sees a full construct/destroy cycle.
 			QTimer::singleShot(0, &app, &QApplication::quit);
+		}
+		else if (str.startsWith("-selftest:"))
+		{
+			// -selftest:<output dir> -selftest-grib:<file>: see SelfTest.h
+			selfTestDir = str.mid(QString("-selftest:").size());
+			openLatestGribFile = false;
+		}
+		else if (str.startsWith("-selftest-grib:"))
+		{
+			selfTestGrib = str.mid(QString("-selftest-grib:").size());
 		}
 		else if (str == "-check-menu-keys")
 		{
@@ -499,6 +511,13 @@ int main (int argc, char *argv[])
     }
 
 
+    if (!selfTestDir.isEmpty()) {
+        QTimer::singleShot(1000, win, [win, selfTestDir, selfTestGrib]() {
+            SelfTest test(win, selfTestDir, selfTestGrib);
+            QApplication::exit(test.run());
+        });
+    }
+
     if (checkMenuKeys) {
         // Log which menus open while the compositor sends Down Right Right
         // Left: the first Down (a real key press, so a valid serial for the
@@ -661,7 +680,9 @@ int main (int argc, char *argv[])
 
     // Check for a new version once the window is up and idle (the lookup
     // runs off the main thread, see MainWindow::slotCheckForUpdates).
-    QTimer::singleShot(1500, win, [win]() { win->checkUpdates(); });
+    // (not in the self-test: a "new version" message box would wait for a click)
+    if (selfTestDir.isEmpty())
+        QTimer::singleShot(1500, win, [win]() { win->checkUpdates(); });
 
     return QApplication::exec();
 }

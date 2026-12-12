@@ -7,9 +7,8 @@ name: linux
 # Packaging: ci/linux-appimage.sh.
 
 on:
-  push:
-    branches: ['**']      # tags go through release.yml, which calls this
-  pull_request:
+  # pushes and pull requests go through ci.yml (all platforms, then a
+  # comparison of their self-tests), tags through release.yml
   workflow_dispatch:
   workflow_call:
 
@@ -258,6 +257,37 @@ jobs:
                { ldd /w/ssltest-build/ssltest | grep 'not found' || true; } && /w/ssltest-build/ssltest"
             echo "::endgroup::"
           done
+
+      # Same functional checks on every platform; ci.yml compares the reports
+      - name: Self-test
+        timeout-minutes: 20
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends weston >/dev/null
+          arch=${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}
+          out=$RUNNER_TEMP/selftest-linux-$arch
+          app=$(realpath dist/*.AppImage); grib=$PWD/ci/gnome-startup/test.grib2
+          export HOME=$(mktemp -d) APPIMAGE_EXTRACT_AND_RUN=1
+          export XDG_RUNTIME_DIR=$(mktemp -d) && chmod 700 "$XDG_RUNTIME_DIR"
+          weston --backend=headless-backend.so --socket=wl-st --idle-time=0 &
+          for i in $(seq 20); do [ -S "$XDG_RUNTIME_DIR/wl-st" ] && break; sleep 0.5; done
+          export WAYLAND_DISPLAY=wl-st; unset DISPLAY
+          cd "$(mktemp -d)"
+          set +e
+          timeout 1000 "$app" -Ini:appLanguage=en "-selftest:$out" "-selftest-grib:$grib" > selftest.log 2>&1
+          echo "exit code $?"
+          set -e
+          kill %1 || true
+          grep "^selftest:" selftest.log || tail -40 selftest.log
+          cp selftest.log "$out/" || true
+          test -f "$out/report.json"
+          echo "SELFTEST_DIR=$out" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}
+          path: ${{ env.SELFTEST_DIR }}
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:

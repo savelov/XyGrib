@@ -1,0 +1,45 @@
+name: ci
+
+# Every push and pull request: the three platform builds (the same
+# workflows release.yml calls), then a comparison of their self-tests
+# (XyGrib -selftest, see src/SelfTest.h): the same checks on Linux x86_64
+# and aarch64, Windows x64 and ARM64 and macOS, which must all pass and
+# agree. The table is in the run's summary page.
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    uses: ./.github/workflows/linux.yml
+  windows:
+    uses: ./.github/workflows/windows.yml
+  macos:
+    uses: ./.github/workflows/macos.yml
+
+  compare:
+    needs: [linux, windows, macos]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: selftest-*
+          path: reports
+      - name: Compare the platforms
+        run: |
+          pip install --quiet --break-system-packages numpy pillow
+          python3 ci/selftest/compare.py reports comparison
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: comparison
+          path: comparison

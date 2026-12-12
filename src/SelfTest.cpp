@@ -1,0 +1,368 @@
+/**********************************************************************
+XyGrib: meteorological GRIB file viewer
+Copyright (C) 2008-2012 - Jacques Zaninetti - http://www.zygrib.org
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+***********************************************************************/
+
+#include "SelfTest.h"
+
+#include <QApplication>
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QEventLoop>
+#include <QFile>
+#include <QImage>
+#include <QImageReader>
+#include <QImageWriter>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLibraryInfo>
+#include <QNetworkAccessManager>
+#include <QPixmap>
+#include <QSslSocket>
+#include <QStyle>
+#include <QSysInfo>
+#include <QTimer>
+#include <QTimeZone>
+#include <QTranslator>
+
+#include "MainWindow.h"
+#include "Terrain.h"
+#include "GriddedPlotter.h"
+#include "GribReader.h"
+#include "DataQString.h"
+#include "MeteoTable.h"
+#include "FileLoaderGRIB.h"
+#include "SylkFile.h"
+#include "Util.h"
+
+// Points where the GRIB values are compared (lon, lat): Berlin, Paris, Madrid
+static const double kPoints[][2] = { {13.40, 52.52}, {2.35, 48.86}, {-3.70, 40.42} };
+
+static void log (const QString &msg)
+{
+    fprintf(stderr, "selftest: %s\n", qPrintable(msg));
+    fflush(stderr);
+}
+
+static QJsonArray toArray (const QList<QByteArray> &list)
+{
+    QJsonArray a;
+    for (const QByteArray &b : list)
+        a.append(QString::fromLatin1(b));
+    return a;
+}
+
+//---------------------------------------------------------------------
+SelfTest::SelfTest (MainWindow *win, const QString &outDir, const QString &gribFile)
+    : win(win), outDir(outDir), gribFile(gribFile)
+{
+}
+
+int SelfTest::run ()
+{
+    QDir().mkpath(outDir);
+    log("output " + outDir);
+    checkEnvironment();
+    checkData();
+    checkTls();
+    checkGrib();
+    checkRender();
+    checkMeteotable();
+    checkDownloads();
+
+    QFile f(outDir + "/report.json");
+    if (!f.open(QIODevice::WriteOnly)) {
+        log("cannot write report.json");
+        return 2;
+    }
+    f.write(QJsonDocument(report).toJson(QJsonDocument::Indented));
+    log("report written");
+    return 0;
+}
+
+//---------------------------------------------------------------------
+void SelfTest::checkEnvironment ()
+{
+    QJsonObject env;
+    env["os"] = QSysInfo::prettyProductName();
+    env["kernel"] = QSysInfo::kernelType() + " " + QSysInfo::kernelVersion();
+    env["cpu"] = QSysInfo::currentCpuArchitecture();
+    env["qtRuntime"] = QString(qVersion());
+    env["qtBuild"] = QString(QT_VERSION_STR);
+    env["qpaPlatform"] = QGuiApplication::platformName();
+    env["style"] = QApplication::style() ? QApplication::style()->name() : QString();
+    env["devicePixelRatio"] = qApp->devicePixelRatio();
+    env["applicationDir"] = QCoreApplication::applicationDirPath();
+    report["environment"] = env;
+}
+
+//---------------------------------------------------------------------
+void SelfTest::checkData ()
+{
+    QJsonObject data;
+    const QString dir = Util::pathData();
+    data["dataDir"] = dir;
+    data["dataDirExists"] = QDir(dir + "data").exists();
+    // Files every installation needs
+    QJsonObject files;
+    for (const char *f : {"data/img/xyGrib_32.xpm", "data/img/xyGrib_sun.png",
+                          "data/img/checkmark.png", "data/gis/cities_10k-more.txt.gz",
+                          "data/gis/countries_en.txt.gz", "data/maps/gshhs/gshhs_2.rim",
+                          "data/colors/colors_deltatemp_celcius.txt", "data/fonts/liberation-fonts/LiberationMono-Bold.ttf"})
+        files[f] = QFile::exists(dir + f);
+    data["files"] = files;
+
+    // XyGrib's own translations: every language must load and translate a
+    // menu title (the same .qm files are shipped on all platforms)
+    QJsonObject tr;
+    for (const char *lang : {"fr", "de", "ru", "it", "es", "nl", "fi", "cz", "pt", "gr", "ar", "cn", "he"}) {
+        QTranslator t;
+        const bool ok = t.load(Util::pathTr(lang));
+        QJsonObject o;
+        o["loaded"] = ok;
+        o["empty"] = t.isEmpty();
+        tr[lang] = o;
+    }
+    data["xygribTranslations"] = tr;
+
+    // Qt's own translations (standard dialogs: file dialog, message boxes)
+    const QString qtTrPath = QLibraryInfo::path(QLibraryInfo::TranslationsPath);
+    QJsonObject qtTr;
+    qtTr["path"] = qtTrPath;
+    for (const char *lang : {"ru", "fr", "de"}) {
+        QTranslator t;
+        qtTr[lang] = t.load(QString("qt_") + lang, qtTrPath)
+                  || t.load(QString("qtbase_") + lang, qtTrPath);
+    }
+    data["qtTranslations"] = qtTr;
+
+    QJsonObject img;
+    img["read"] = toArray(QImageReader::supportedImageFormats());
+    img["write"] = toArray(QImageWriter::supportedImageFormats());
+    data["imageFormats"] = img;
+    report["data"] = data;
+}
+
+//---------------------------------------------------------------------
+void SelfTest::checkTls ()
+{
+    QJsonObject tls;
+    tls["supportsSsl"] = QSslSocket::supportsSsl();
+    tls["activeBackend"] = QSslSocket::activeBackend();
+    QJsonArray backends;
+    for (const QString &b : QSslSocket::availableBackends())
+        backends.append(b);
+    tls["availableBackends"] = backends;
+    tls["libraryVersion"] = QSslSocket::sslLibraryVersionString();
+    report["tls"] = tls;
+}
+
+//---------------------------------------------------------------------
+QJsonObject SelfTest::describeGrib (const QString &file, bool withValues)
+{
+    QJsonObject g;
+    GribReader reader;
+    reader.openFile(file, 1 << 20);   // record count: only for progress, must be > 0
+    g["ok"] = reader.isOk();
+    if (!reader.isOk())
+        return g;
+    g["records"] = reader.getTotalNumberOfGribRecords();
+    QJsonArray dates;
+    for (time_t d : reader.getListDates())
+        dates.append(QDateTime::fromSecsSinceEpoch(d, QTimeZone::utc()).toString(Qt::ISODate));
+    g["dates"] = dates;
+    g["area"] = QString("%1..%2 E, %3..%4 N").arg(reader.getXmin()).arg(reader.getXmax())
+                                             .arg(reader.getYmin()).arg(reader.getYmax());
+    QJsonArray codes;
+    QJsonObject values;
+    for (const DataCode &dtc : reader.getAllDataCode()) {
+        const QString name = DataCodeStr::toString(dtc);
+        codes.append(name);
+        if (!withValues)
+            continue;
+        QJsonArray perDate;
+        for (time_t d : reader.getListDates()) {
+            QJsonArray perPoint;
+            for (const auto &p : kPoints) {
+                const double v = reader.getDateInterpolatedValue(dtc, p[0], p[1], d);
+                // rounded: the comparison is about decoding and interpolation,
+                // not the last bits of floating point
+                perPoint.append(GribDataIsDef(v) ? QJsonValue(QString::number(v, 'g', 7))
+                                                 : QJsonValue("undef"));
+            }
+            perDate.append(perPoint);
+        }
+        values[name] = perDate;
+    }
+    g["fields"] = codes;
+    if (withValues)
+        g["values"] = values;
+    return g;
+}
+
+void SelfTest::checkGrib ()
+{
+    log("opening " + gribFile);
+    win->openMeteoDataFile(gribFile);
+    QJsonObject g = describeGrib(gribFile, true);
+    GriddedPlotter *plotter = win->terre->getGriddedPlotter();
+    g["openedInWindow"] = plotter && plotter->isReaderOk();
+    report["grib"] = g;
+}
+
+//---------------------------------------------------------------------
+void SelfTest::checkRender ()
+{
+    QJsonObject r;
+    GriddedPlotter *plotter = win->terre->getGriddedPlotter();
+    if (!plotter || !plotter->isReaderOk()) {
+        r["ok"] = false;
+        report["render"] = r;
+        return;
+    }
+    // Same view and layers everywhere, whatever the saved settings
+    win->proj->setVisibleArea(-12, 36, 30, 66);
+    win->terre->setColorMapData(DataCode(GRB_TEMP, LV_ABOV_GND, 2));
+    win->terre->setDrawIsobars(true);
+    win->terre->setDrawWindArrows(true);
+    const time_t date = plotter->getReader()->getFirstDate();
+
+    auto save = [&](const QString &name) {
+        QPixmap *pm = win->terre->createPixmap(date, 900, 600);
+        const bool ok = pm && !pm->isNull() && pm->save(outDir + "/" + name);
+        delete pm;
+        return ok;
+    };
+    // With labels (cities, isobar values): for looking at side by side;
+    // fonts differ between systems, so this one is not compared by pixels.
+    win->terre->setDrawIsobarsLabels(true);
+    win->terre->setCitiesNamesLevel(2);
+    r["full"] = save("map_full.png");
+    // Without any text: compared pixel by pixel between platforms
+    win->terre->setDrawIsobarsLabels(false);
+    win->terre->setCitiesNamesLevel(0);
+    r["noText"] = save("map_notext.png");
+    r["ok"] = r["full"].toBool() && r["noText"].toBool();
+    report["render"] = r;
+}
+
+//---------------------------------------------------------------------
+void SelfTest::checkMeteotable ()
+{
+    QJsonObject m;
+    GriddedPlotter *plotter = win->terre->getGriddedPlotter();
+    if (!plotter || !plotter->isReaderOk()) {
+        m["ok"] = false;
+        report["meteotable"] = m;
+        return;
+    }
+    MeteoTableDialog *dlg = new MeteoTableDialog(plotter, kPoints[0][0], kPoints[0][1], "Berlin");
+    QCoreApplication::processEvents();
+    const QString file = outDir + "/meteotable.slk";
+    {
+        SylkFile slk(file, "XyGrib");
+        m["written"] = slk.isOk();
+        if (slk.isOk())
+            dlg->saveFileSYLK(slk);     // closed when slk goes out of scope
+    }
+    QPixmap shot = dlg->grab();
+    m["screenshot"] = shot.save(outDir + "/meteotable.png");
+    dlg->close();
+    dlg->deleteLater();
+
+    QFile f(file);
+    if (f.open(QIODevice::ReadOnly)) {
+        // Cell contents only (C records): what the table shows
+        QJsonArray cells;
+        for (const QByteArray &line : f.readAll().split('\n'))
+            if (line.startsWith("C;"))
+                cells.append(QString::fromUtf8(line.trimmed()));
+        m["cells"] = cells;
+    }
+    m["ok"] = m["written"].toBool() && !m["cells"].toArray().isEmpty();
+    report["meteotable"] = m;
+}
+
+//---------------------------------------------------------------------
+QJsonObject SelfTest::download (const QString &model, float resolution)
+{
+    QJsonObject d;
+    QElapsedTimer timer;
+    timer.start();
+    QNetworkAccessManager manager;
+    FileLoaderGRIB loader(&manager, win);
+    QEventLoop loop;
+    QByteArray received;
+    QString name, error;
+    QObject::connect(&loader, &FileLoaderGRIB::signalGribDataReceived, &loop,
+        [&](QByteArray *content, QString fileName) {
+            received = *content;
+            name = fileName;
+            loop.quit();
+        });
+    QObject::connect(&loader, &FileLoaderGRIB::signalGribLoadError, &loop,
+        [&](QString msg) { error = msg; loop.quit(); });
+    QTimer::singleShot(240000, &loop, [&]() { error = "timeout (240 s)"; loop.quit(); });
+
+    // A small area around Berlin, two steps, a few surface fields
+    loader.getGribFile(model, 12.0f, 15.0f, 51.0f, 54.0f, resolution, 24, 1, "last",
+                       true, true, false, false, true, false, false,   // wind pressure rain cloud temp humid isotherm0
+                       false, false, false, false, false, false,       // snow, categories, CAPE CIN refl
+                       false, false, false, false, false, false, false, false, false,  // altitude, skewT
+                       false, "", false, false, false, false, false);  // gust, waves
+    loop.exec();
+    loader.stop();
+
+    d["seconds"] = int(timer.elapsed() / 1000);
+    d["bytes"] = int(received.size());
+    if (!error.isEmpty() || received.isEmpty()) {
+        d["ok"] = false;
+        d["error"] = error.isEmpty() ? QString("no data") : error;
+        return d;
+    }
+    const QString file = outDir + "/download_" + QString(model).replace(' ', '_') + ".grb2";
+    QFile f(file);
+    if (f.open(QIODevice::WriteOnly)) {
+        f.write(received);
+        f.close();
+    }
+    d["name"] = name;
+    QJsonObject g = describeGrib(file, false);
+    d["grib"] = g;
+    d["ok"] = g["ok"].toBool() && g["fields"].toArray().size() >= 3;
+    return d;
+}
+
+void SelfTest::checkDownloads ()
+{
+    QJsonObject dl;
+    struct { const char *model; float res; } models[] = {
+        {"GFS", 0.25f}, {"ICON-EU", 0.06f}, {"ICON", 0.25f},
+    };
+    for (const auto &m : models) {
+        log(QString("downloading ") + m.model);
+        QJsonObject r = download(m.model, m.res);
+        if (!r["ok"].toBool()) {              // the servers can hiccup: retry once
+            log(QString("retrying ") + m.model + ": " + r["error"].toString());
+            r = download(m.model, m.res);
+        }
+        log(QString(m.model) + (r["ok"].toBool() ? " ok" : " FAILED " + r["error"].toString()));
+        dl[m.model] = r;
+    }
+    report["downloads"] = dl;
+}
