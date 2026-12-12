@@ -40,10 +40,15 @@ Exec=$HOME/launch.sh
 StartupNotify=true
 EOF
 export SNTEST_DESKTOP=sntest-app.desktop
+# options that newer GNOME versions dropped (no X11 session any more)
+SHELL_OPTS=""
+for o in --no-x11 --sm-disable; do
+    gnome-shell --help-all 2>/dev/null | grep -q -- "$o" && SHELL_OPTS="$SHELL_OPTS $o"
+done
 dbus-run-session -- bash -c "
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell enabled-extensions \"['sntest@xygrib']\"
-timeout $SECS gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800 --sm-disable
+timeout $SECS gnome-shell --headless --wayland $SHELL_OPTS --virtual-monitor 1280x800
 " > "$HOME/shell.log" 2>&1
 cp "$HOME/shell.log" /tmp/gnome-startup-shell.log 2>/dev/null; cp "$LOG" /tmp/gnome-startup-app.log 2>/dev/null
 
