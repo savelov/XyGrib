@@ -198,9 +198,16 @@ jobs:
             set -e
             apt-get update -qq
             DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-              gnome-shell dbus-user-session dbus-daemon libfuse2t64 >/dev/null
+              gnome-shell dbus-user-session dbus-daemon libfuse2t64 python3-dbusmock >/dev/null
             gnome-shell --version
             mkdir -p /run/dbus && dbus-daemon --system --fork
+            # GNOME 50 needs logind; a container has no systemd, so mock it
+            python3 -m dbusmock --system --template logind >/tmp/logind.log 2>&1 &
+            for i in $(seq 50); do
+              gdbus introspect --system --dest org.freedesktop.login1 \
+                --object-path /org/freedesktop/login1 >/dev/null 2>&1 && break
+              sleep 0.2
+            done
             ci/gnome-startup/check.sh dist/*.AppImage 40
             MODE=dialog ci/gnome-startup/check.sh dist/*.AppImage 25
             MODE=dialog-native ci/gnome-startup/check.sh dist/*.AppImage 25'
