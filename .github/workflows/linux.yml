@@ -198,7 +198,8 @@ jobs:
             set -e
             apt-get update -qq
             DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-              gnome-shell dbus-user-session dbus-daemon libfuse2t64 python3-dbusmock >/dev/null
+              gnome-shell dbus-user-session dbus-daemon libfuse2t64 python3-dbusmock \
+              libopengl0 libgl1 libegl1 libfontconfig1 libxkbcommon0 >/dev/null
             gnome-shell --version
             mkdir -p /run/dbus && dbus-daemon --system --fork
             # GNOME 50 needs logind; a container has no systemd, so mock it

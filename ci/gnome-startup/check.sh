@@ -86,9 +86,11 @@ esac
 LIMIT_MS=${LIMIT_MS:-8000}
 awk -v limit="$LIMIT_MS" '
     /\[sntest\].*launching/ { t0 = $2 }
+    /\[sntest\].*window-created/ { win = 1 }
     /\[sntest\].*pending startup sequences:/ { busy = ($NF != "0" && $0 ~ /busy/); if (!busy) tend = $2 }
     END {
         if (t0 == "") { print "FAIL: GNOME Shell did not launch the application"; exit 1 }
+        if (!win)      { print "FAIL: the application did not open a window"; exit 1 }
         if (busy)      { print "FAIL: busy cursor still on when the test ended"; exit 1 }
         d = tend - t0
         printf "busy cursor for %d ms after launch (limit %d ms)\n", d, limit
