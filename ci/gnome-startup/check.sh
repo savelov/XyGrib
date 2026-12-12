@@ -6,8 +6,8 @@
 #   MODE=dialog         open a modal dialog; fail if GNOME will not move it
 #   MODE=dialog-native  control: same with GNOME's own modal handling
 #                       (XYGRIB_NATIVE_MODAL_DIALOGS=1); reports only
-#   MODE=menu-keys      open the first menu, press Right/Left; fail unless
-#                       the next menu opens
+#   MODE=menu-keys      open the first menu with a key press, then press
+#                       Right Right Left; fail unless the menus follow
 #   MODE=icon           start the AppImage file directly, twice (first run
 #                       writes the launcher); fail unless GNOME shows the
 #                       window as the XyGrib app with its own icon
@@ -48,7 +48,7 @@ StartupNotify=true
 EOF
 export SNTEST_DESKTOP=sntest-app.desktop
 [ "$MODE" = icon ] && export SNTEST_SPAWN="$HOME/launch.sh"
-[ "$MODE" = menu-keys ] && export SNTEST_KEYS="Down Right Right Left"
+[ "$MODE" = menu-keys ] && export SNTEST_KEYS="Down Right Right Left" SNTEST_CLICK="${SNTEST_CLICK:-}"
 # A real GNOME session: GNOME's settings overrides (for instance
 # org.gnome.mutter attach-modal-dialogs=true) apply only with this set.
 export XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_TYPE=wayland
@@ -81,7 +81,7 @@ if ! grep -q "window-created" "$HOME/shell.log"; then
     grep -v "^\[" "$LOG" 2>/dev/null | grep -v "^\s*$" | tail -30
     ldd "$HOME"/../appimage_extracted_*/usr/bin/XyGrib 2>/dev/null | grep "not found"
 fi
-grep -E "^XDG_ACTIVATION|wayland-dialog-check|menu-check|xdg_dialog|xdg_activation|xdg_popup|\.grab\(|popup_done|wl_keyboard#[0-9]+\.(enter|leave|key)" "$LOG" \
+grep -E "^XDG_ACTIVATION|wayland-dialog-check|menu-check|wl_pointer#[0-9]+\.(enter|button)|xdg_dialog|xdg_activation|xdg_popup|\.grab\(|popup_done|wl_keyboard#[0-9]+\.(enter|leave|key)" "$LOG" \
     | grep -v "global(" | cut -c1-160 | head -60
 
 case "$MODE" in

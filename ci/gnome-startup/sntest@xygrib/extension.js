@@ -7,6 +7,7 @@ import Shell from 'gi://Shell';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 export default class SnTest extends Extension {
     enable() {
@@ -43,6 +44,35 @@ export default class SnTest extends Extension {
         moveTo(5, 5);
         global.display.connect('window-created', (_d, w) => {
             log(`window-created title=${w.get_title()} wm_class=${w.get_wm_class()} type=${w.get_window_type()}`);
+            if (keys.length) {
+                // Give the window the keyboard focus, as a click on it would
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
+                    if (w.get_window_type() === 0 && !w.get_transient_for())
+                        w.activate(global.get_current_time());
+                    return false;
+                });
+            }
+            // SNTEST_CLICK="x,y": click there (window client coordinates)
+            const click = GLib.getenv('SNTEST_CLICK');
+            if (click && click.includes(',') && w.get_window_type() === 0 && !w.get_transient_for()) {
+                const [cx, cy] = click.split(',').map(Number);
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
+                    const r = w.get_buffer_rect();
+                    const fr = w.get_frame_rect();
+                    // client area = buffer minus client-side shadow; use the frame rect
+                    const x = fr.x + cx, y = fr.y + cy;
+                    moveTo(x, y);
+                    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+                        const t = GLib.get_monotonic_time();
+                        const [px, py] = global.get_pointer();
+                        log(`click at ${x},${y} (pointer now ${px},${py}; frame ${fr.x},${fr.y} buffer ${r.x},${r.y})`);
+                        mouse.notify_button(t, Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+                        mouse.notify_button(t + 50000, Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+                        return false;
+                    });
+                    return false;
+                });
+            }
             pressKeys();
             w.connect('notify::wm-class', () => log(`window app_id/wm_class=${w.get_wm_class()}`));
             const checkTitle = () => {
@@ -105,6 +135,10 @@ export default class SnTest extends Extension {
             return ++k < 60;
         });
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => {
+            // GNOME starts in the overview, which takes all input; leave it
+            // so that pointer and keyboard reach the application windows.
+            log(`overview visible: ${Main.overview.visible}, leaving it`);
+            Main.overview.hide();
             const spawn = GLib.getenv('SNTEST_SPAWN');
             if (spawn) {
                 // Started like a double click on the AppImage file

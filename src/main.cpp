@@ -28,6 +28,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QMenuBar>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QKeyEvent>
 #include <QWindow>
 #include "DialogBoxBase.h"
 #include "WaylandDialogs.h"
@@ -482,9 +483,29 @@ int main (int argc, char *argv[])
 
 
     if (checkMenuKeys) {
-        QTimer::singleShot(1500, win, [win]() {
+        // Log which menus open while the compositor sends Down Right Right
+        // Left: the first Down (a real key press, so a valid serial for the
+        // popup grab) opens the first menu, as a click on it would.
+        struct MenuKeyCheck : QObject {
+            QMenuBar *bar = nullptr;
+            bool opened = false;
+            bool eventFilter(QObject *o, QEvent *e) override {
+                if (!opened && bar && e->type() == QEvent::KeyPress && o == bar->window()
+                        && static_cast<QKeyEvent *>(e)->key() == Qt::Key_Down) {
+                    opened = true;
+                    bar->setActiveAction(bar->actions().value(0));
+                    return true;
+                }
+                return false;
+            }
+        };
+        static MenuKeyCheck menuKeyCheck;
+        QTimer::singleShot(1000, win, [win]() {
             QMenuBar *bar = win->findChild<QMenuBar *>();
-            for (QMenu *m : bar->findChildren<QMenu *>()) {
+            menuKeyCheck.bar = bar;
+            for (QMenu *m : win->findChildren<QMenu *>()) {
+                if (!bar->actions().contains(m->menuAction()))
+                    continue;
                 QObject::connect(m, &QMenu::aboutToShow, m, [m]() {
                     fprintf(stderr, "menu-check: shown \"%s\"\n", qPrintable(m->title()));
                     fflush(stderr);
@@ -494,10 +515,9 @@ int main (int argc, char *argv[])
                     fflush(stderr);
                 });
             }
-            win->activateWindow();
-            bar->setActiveAction(bar->actions().value(0));
+            qApp->installEventFilter(&menuKeyCheck);
         });
-        QTimer::singleShot(12000, win, []() { QApplication::quit(); });
+        QTimer::singleShot(14000, win, []() { QApplication::quit(); });
     }
 
     if (checkWaylandDialog) {
