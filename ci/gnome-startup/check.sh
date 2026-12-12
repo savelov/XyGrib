@@ -6,6 +6,9 @@
 #   MODE=dialog         open a modal dialog; fail if GNOME will not move it
 #   MODE=dialog-native  control: same with GNOME's own modal handling
 #                       (XYGRIB_NATIVE_MODAL_DIALOGS=1); reports only
+#   MODE=icon           start the AppImage file directly, twice (first run
+#                       writes the launcher); fail unless GNOME shows the
+#                       window as the XyGrib app with its own icon
 # Needs gnome-shell, dbus and a system bus (CI runners have one).
 set -u
 APP=$(realpath "$1"); SECS=${2:-40}
@@ -15,6 +18,7 @@ case "$MODE" in
   startup)       ARGS="$HERE/test.grib2"; EXTRA="" ;;
   dialog)        ARGS="-check-wayland-dialog"; EXTRA="" ;;
   dialog-native) ARGS="-check-wayland-dialog"; EXTRA="export XYGRIB_NATIVE_MODAL_DIALOGS=1" ;;
+  icon)          ARGS=""; EXTRA="" ;;
   *) echo "unknown MODE $MODE"; exit 2 ;;
 esac
 
@@ -40,6 +44,7 @@ Exec=$HOME/launch.sh
 StartupNotify=true
 EOF
 export SNTEST_DESKTOP=sntest-app.desktop
+[ "$MODE" = icon ] && export SNTEST_SPAWN="$HOME/launch.sh"
 # A real GNOME session: GNOME's settings overrides (for instance
 # org.gnome.mutter attach-modal-dialogs=true) apply only with this set.
 export XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_TYPE=wayland
@@ -48,12 +53,16 @@ SHELL_OPTS=""
 for o in --no-x11 --sm-disable; do
     gnome-shell --help-all 2>/dev/null | grep -q -- "$o" && SHELL_OPTS="$SHELL_OPTS $o"
 done
+RUNS=1; [ "$MODE" = icon ] && RUNS=2
+for run in $(seq $RUNS); do
+[ $run -gt 1 ] && echo "---- launch $run" >> "$HOME/shell.log"
 dbus-run-session -- bash -c "
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell enabled-extensions \"['sntest@xygrib']\"
 echo attach-modal-dialogs=\$(gsettings get org.gnome.mutter attach-modal-dialogs)
 timeout $SECS gnome-shell --headless --wayland $SHELL_OPTS --virtual-monitor 1280x800
-" > "$HOME/shell.log" 2>&1
+" >> "$HOME/shell.log" 2>&1
+done
 cp "$HOME/shell.log" /tmp/gnome-startup-shell.log 2>/dev/null; cp "$LOG" /tmp/gnome-startup-app.log 2>/dev/null
 
 echo "== GNOME Shell ($MODE)"
@@ -61,7 +70,7 @@ if ! grep -q "\[sntest\].*launching" "$HOME/shell.log"; then
     echo "-- GNOME Shell log (the probe extension did not run):"
     grep -vE "dbus-daemon|^\s*$" "$HOME/shell.log" | tail -40
 fi
-grep -E "\[sntest\]|JS ERROR|Extension sntest|^attach-modal-dialogs" "$HOME/shell.log"
+grep -E "\[sntest\]|JS ERROR|Extension sntest|^attach-modal-dialogs|^---- launch" "$HOME/shell.log" | grep -v "pointer at"
 echo "== application (activation token, modal hint, dialog self-check)"
 if ! grep -q "window-created" "$HOME/shell.log"; then
     echo "-- no window appeared; application output:"
@@ -72,6 +81,18 @@ grep -E "^XDG_ACTIVATION|wayland-dialog-check|xdg_dialog|xdg_activation" "$LOG" 
     | grep -v "global(" | cut -c1-160 | head -60
 
 case "$MODE" in
+icon)
+    echo "-- launcher written by the AppImage:"
+    cat "$XDG_DATA_HOME/applications/org.opengribs.XyGrib.desktop" 2>/dev/null || echo "(none)"
+    ls -R "$XDG_DATA_HOME/icons" 2>/dev/null | head -20
+    last=$(grep "window app:" "$HOME/shell.log" | tail -1)
+    echo "$last" | grep -q "id=org.opengribs.XyGrib.desktop" && echo "$last" | grep -q "window-backed=false" \
+        || { echo "FAIL: GNOME does not show the window as the XyGrib app (dock shows a generic icon)"; exit 1; }
+    first=$(sed -n '1,/^---- launch 2/p' "$HOME/shell.log" | grep "window app:" | tail -1)
+    echo "$first" | grep -q "id=org.opengribs.XyGrib.desktop" \
+        || echo "NOTE: on the very first start the window was not matched"
+    echo "OK: the dock shows XyGrib with its own icon"
+    exit 0 ;;
 dialog)
     grep -q "attached=false" "$HOME/shell.log" && grep -q "dialog moved: yes" "$HOME/shell.log" \
         || { echo "FAIL: the modal dialog cannot be moved on GNOME"; exit 1; }

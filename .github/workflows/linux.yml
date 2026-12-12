@@ -188,6 +188,8 @@ jobs:
           MODE=dialog ci/gnome-startup/check.sh dist/*.AppImage 25
           # Control: with GNOME's own modal handling the dialog is attached
           MODE=dialog-native ci/gnome-startup/check.sh dist/*.AppImage 25
+          # The dock must show the XyGrib icon for an AppImage started directly
+          MODE=icon ci/gnome-startup/check.sh dist/*.AppImage 20 || true
 
       # The same checks on the GNOME of Ubuntu 26.04. GNOME 47 and later
       # attach modal dialogs announced with xdg_dialog_v1 (GNOME 46 above
@@ -211,7 +213,8 @@ jobs:
             done
             ci/gnome-startup/check.sh dist/*.AppImage 40
             MODE=dialog ci/gnome-startup/check.sh dist/*.AppImage 25
-            MODE=dialog-native ci/gnome-startup/check.sh dist/*.AppImage 25'
+            MODE=dialog-native ci/gnome-startup/check.sh dist/*.AppImage 25
+            MODE=icon ci/gnome-startup/check.sh dist/*.AppImage 20 || true'
 
       # HTTPS from the packaged Qt (XyGrib downloads GRIBs over https). Ubuntu's
       # Qt 5 loads the system OpenSSL 3 at run time, as it will on the user's

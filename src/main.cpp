@@ -23,6 +23,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QStandardPaths>
 #include <QStringList>
 #include <QTimer>
+#include <QPushButton>
+#include <QMouseEvent>
 #include <QWindow>
 #include "DialogBoxBase.h"
 #include "WaylandDialogs.h"
@@ -459,16 +461,49 @@ int main (int argc, char *argv[])
             DialogBoxBase dlg(win);
             dlg.setWindowTitle("wayland-check");
             dlg.resize(320, 200);
-            QTimer::singleShot(1000, &dlg, [&dlg, win]() {
+            QPushButton *button = new QPushButton("click me", &dlg);
+            button->setGeometry(40, 40, 200, 60);
+            QTimer::singleShot(1000, &dlg, [&dlg, win, button]() {
                 QWindow *w = dlg.windowHandle();
                 WaylandDialogs *wd = WaylandDialogs::instance();
                 const bool transient = w && w->transientParent() == win->windowHandle();
                 const bool nonModal = w && w->modality() == Qt::NonModal;
                 const bool blocking = wd && wd->modalDialog() == &dlg
                                       && wd->blocks(win) && !wd->blocks(&dlg);
-                fprintf(stderr, "wayland-dialog-check: transient=%d compositor-modal=%d input-blocked=%d: %s\n",
-                        transient, !nonModal, blocking,
-                        transient && nonModal && blocking ? "OK" : "FAIL");
+                // A click delivered the way the compositor's is, through the
+                // platform windows: it must reach the dialog's button, and
+                // must not reach the main window behind it.
+                auto click = [](QWindow *target, QPointF pos) {
+                    QMouseEvent press(QEvent::MouseButtonPress, pos, target->mapToGlobal(pos),
+                                      Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                    QMouseEvent release(QEvent::MouseButtonRelease, pos, target->mapToGlobal(pos),
+                                        Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                    QCoreApplication::sendEvent(target, &press);
+                    QCoreApplication::sendEvent(target, &release);
+                };
+                int dialogClicks = 0, mainPresses = 0;
+                QObject::connect(button, &QPushButton::clicked, [&dialogClicks]() { dialogClicks++; });
+                struct PressCounter : QObject {
+                    int *n;
+                    explicit PressCounter(int *c) : n(c) {}
+                    bool eventFilter(QObject *, QEvent *e) override {
+                        if (e->type() == QEvent::MouseButtonPress) (*n)++;
+                        return false;
+                    }
+                } counter(&mainPresses);
+                QWidget *behind = win->childAt(win->width() / 2, win->height() / 2);
+                if (!behind) behind = win;
+                behind->installEventFilter(&counter);
+                if (w)
+                    click(w, QPointF(button->geometry().center()));
+                if (win->windowHandle())
+                    click(win->windowHandle(), QPointF(behind->mapTo(win, behind->rect().center())));
+                behind->removeEventFilter(&counter);
+                const bool input = dialogClicks == 1 && mainPresses == 0;
+                fprintf(stderr, "wayland-dialog-check: transient=%d compositor-modal=%d input-blocked=%d "
+                                "dialog-click=%d main-window-presses=%d: %s\n",
+                        transient, !nonModal, blocking, dialogClicks, mainPresses,
+                        transient && nonModal && blocking && input ? "OK" : "FAIL");
                 fflush(stderr);
             });
             QTimer::singleShot(8000, &dlg, &QDialog::accept);

@@ -5,6 +5,7 @@
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import Clutter from 'gi://Clutter';
+import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 export default class SnTest extends Extension {
@@ -32,6 +33,23 @@ export default class SnTest extends Extension {
             };
             w.connect('notify::title', checkTitle);
             checkTitle();
+            // Which app GNOME gives the window (dock icon and name)
+            for (const ms of [2500, 6000]) {
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+                    if (!w.get_title()?.startsWith('XyGrib'))
+                        return false;
+                    const app = tracker.get_window_app(w);
+                    const known = Shell.AppSystem.get_default().lookup_app('org.opengribs.XyGrib.desktop');
+                    let file = null;
+                    try {
+                        const name = known?.get_app_info()?.get_string('Icon');
+                        file = name ? new St.IconTheme().lookup_icon(name, 48, 0)?.get_filename() : null;
+                    } catch (e) { file = `lookup error ${e}`; }
+                    log(`window app: id=${app?.get_id()} name=${app?.get_name()} window-backed=${app?.is_window_backed()} ` +
+                        `icon=${app?.get_icon()?.to_string()} | launcher known=${!!known} icon file=${file}`);
+                    return false;
+                });
+            }
         });
         // Move the test dialog as a title-bar drag would, and see whether
         // GNOME lets it go (an attached modal dialog stays on its parent).
@@ -67,9 +85,16 @@ export default class SnTest extends Extension {
             return ++k < 60;
         });
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => {
-            const app = Shell.AppSystem.get_default().lookup_app(id);
-            log(`launching ${id}`);
-            app.get_app_info().launch([], global.create_app_launch_context(0, -1));
+            const spawn = GLib.getenv('SNTEST_SPAWN');
+            if (spawn) {
+                // Started like a double click on the AppImage file
+                log(`launching ${spawn}`);
+                GLib.spawn_command_line_async(spawn);
+            } else {
+                const app = Shell.AppSystem.get_default().lookup_app(id);
+                log(`launching ${id}`);
+                app.get_app_info().launch([], global.create_app_launch_context(0, -1));
+            }
             let n = 0, was = -1;
             GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
                 const pending = tracker.get_startup_sequences().length;

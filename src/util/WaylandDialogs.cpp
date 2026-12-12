@@ -96,6 +96,11 @@ bool WaylandDialogs::blocks(QObject *receiver) const
     QWidget *dialog = modalDialog();
     if (!dialog || !dialog->isVisible())
         return false;
+    // Input reaches the platform window (QWindow) first, then Qt passes it
+    // on to the widget under the mouse or with the focus. Decide there: the
+    // QWindow is not a child of its widget, so it would look "outside".
+    if (receiver && receiver->isWindowType())
+        return false;
     if (isInside(receiver, dialog))
         return false;
     // A tooltip or popup of another window stays harmless, but menus of
