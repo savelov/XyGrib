@@ -59,6 +59,11 @@ if ! grep -q "\[sntest\].*launching" "$HOME/shell.log"; then
 fi
 grep -E "\[sntest\]|JS ERROR|Extension sntest" "$HOME/shell.log"
 echo "== application (activation token, modal hint, dialog self-check)"
+if ! grep -q "window-created" "$HOME/shell.log"; then
+    echo "-- no window appeared; application output:"
+    grep -v "^\[" "$LOG" 2>/dev/null | grep -v "^\s*$" | tail -30
+    ldd "$HOME"/../appimage_extracted_*/usr/bin/XyGrib 2>/dev/null | grep "not found"
+fi
 grep -E "^XDG_ACTIVATION|wayland-dialog-check|xdg_dialog|xdg_activation" "$LOG" \
     | grep -v "global(" | cut -c1-160 | head -60
 
