@@ -40,6 +40,9 @@ Exec=$HOME/launch.sh
 StartupNotify=true
 EOF
 export SNTEST_DESKTOP=sntest-app.desktop
+# A real GNOME session: GNOME's settings overrides (for instance
+# org.gnome.mutter attach-modal-dialogs=true) apply only with this set.
+export XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_TYPE=wayland
 # options that newer GNOME versions dropped (no X11 session any more)
 SHELL_OPTS=""
 for o in --no-x11 --sm-disable; do
@@ -48,6 +51,7 @@ done
 dbus-run-session -- bash -c "
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell enabled-extensions \"['sntest@xygrib']\"
+echo attach-modal-dialogs=\$(gsettings get org.gnome.mutter attach-modal-dialogs)
 timeout $SECS gnome-shell --headless --wayland $SHELL_OPTS --virtual-monitor 1280x800
 " > "$HOME/shell.log" 2>&1
 cp "$HOME/shell.log" /tmp/gnome-startup-shell.log 2>/dev/null; cp "$LOG" /tmp/gnome-startup-app.log 2>/dev/null
@@ -57,7 +61,7 @@ if ! grep -q "\[sntest\].*launching" "$HOME/shell.log"; then
     echo "-- GNOME Shell log (the probe extension did not run):"
     grep -vE "dbus-daemon|^\s*$" "$HOME/shell.log" | tail -40
 fi
-grep -E "\[sntest\]|JS ERROR|Extension sntest" "$HOME/shell.log"
+grep -E "\[sntest\]|JS ERROR|Extension sntest|^attach-modal-dialogs" "$HOME/shell.log"
 echo "== application (activation token, modal hint, dialog self-check)"
 if ! grep -q "window-created" "$HOME/shell.log"; then
     echo "-- no window appeared; application output:"
@@ -76,8 +80,13 @@ dialog)
     echo "OK: the modal dialog can be moved, input to the main window is blocked"
     exit 0 ;;
 dialog-native)
+    # GNOME 47+ attaches the natively modal dialog (it cannot be moved);
+    # GNOME 46 does not know xdg_dialog_v1, so there it moves either way.
     echo "control (GNOME's modal handling): $(grep -o 'attached=[a-z]*' "$HOME/shell.log" | head -1)," \
          "$(grep -o 'dialog moved: [a-z]*' "$HOME/shell.log" | head -1)"
+    if grep -q "set_modal" "$LOG" && ! grep -q "attached=true" "$HOME/shell.log"; then
+        echo "FAIL: control: GNOME did not attach the modal dialog, the test proves nothing"; exit 1
+    fi
     exit 0 ;;
 esac
 
