@@ -25,6 +25,19 @@ cp "$BUILD/src/XyGrib.exe" "$DIST/"
 cp -r "$SRC/data" "$DIST/data"
 find "$DIST/data" \( -name CMakeLists.txt -o -name '*.ts' -o -name Thumbs.db \) -delete
 
+# Qt's own translations (file dialog, message box buttons) for XyGrib's
+# languages; Util::loadQtTranslation looks in <exe dir>\translations
+TR="$P/share/qt6/translations"
+if [ -d "$TR" ]; then
+    mkdir -p "$DIST/translations"
+    for l in fr fi de ru pl pt pt_BR es it nl cs ar he zh_CN; do
+        cp "$TR"/qt_$l.qm "$TR"/qtbase_$l.qm "$DIST/translations/" 2>/dev/null || true
+    done
+    echo "== Qt translations bundled: $(ls "$DIST/translations" | wc -l) files"
+else
+    echo "warning: no $TR"
+fi
+
 # Qt plugins: Qt looks in <exe dir>\<category>
 PLUG="$P/share/qt6/plugins"
 [ -d "$PLUG" ] || PLUG="$P/lib/qt6/plugins"

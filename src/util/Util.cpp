@@ -32,6 +32,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "Settings.h"
 #include "Util.h"
 #include <QMessageBox>
+#include <QCoreApplication>
+#include <QLibraryInfo>
+#include <QTranslator>
 #include "Version.h"
 
 
@@ -880,3 +883,32 @@ void Util::critical(QWidget *parent, const QString &title, const QString &text)
 {
     showMessageBox(parent, QMessageBox::Critical, title, text);
 }
+
+//------------------------------------------------------------
+QString Util::loadQtTranslation (QTranslator &tr, const QString &lang)
+{
+    // Qt's folder works for distribution packages; the bundles (Windows
+    // zip, macOS app, AppImage) carry their own copy next to the program.
+    const QString app = QCoreApplication::applicationDirPath();
+    const QStringList dirs = {
+        QLibraryInfo::path(QLibraryInfo::TranslationsPath),
+        app + "/translations",
+        app + "/../translations",
+        app + "/../Resources/translations",
+        app + "/../share/qt6/translations",
+    };
+    // XyGrib's language codes that Qt names differently
+    QStringList codes = {lang};
+    if (lang == "cz") codes = {"cs"};
+    if (lang == "cn") codes = {"zh_CN"};
+    if (lang == "gr") codes = {"el", "gr"};
+    if (lang == "pt") codes = {"pt", "pt_PT", "pt_BR"};
+    // qt_<lang> includes the others; Qt 6 packages often have only qtbase_
+    for (const QString &code : codes)
+        for (const QString &name : {QString("qt_") + code, QString("qtbase_") + code})
+            for (const QString &dir : dirs)
+                if (tr.load(name, dir))
+                    return tr.filePath();
+    return QString();
+}
+

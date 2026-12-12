@@ -29,6 +29,14 @@ cp -R "$BUILD/src/XyGrib.app" "$APP"
 RES="$APP/Contents/Resources"
 mkdir -p "$RES"
 cp -R "$SRC/data" "$RES/data"
+# Qt's own translations (file dialog, message box buttons) for XyGrib's
+# languages; Util::loadQtTranslation looks in Contents/Resources/translations
+mkdir -p "$RES/translations"
+for l in fr fi de ru pl pt pt_BR es it nl cs ar he zh_CN; do
+    cp "$QT"/share/qt/translations/qt_$l.qm "$QT"/share/qt/translations/qtbase_$l.qm \
+       "$RES/translations/" 2>/dev/null || true
+done
+echo "== Qt translations bundled: $(ls "$RES/translations" | wc -l) files"
 find "$RES/data" \( -name CMakeLists.txt -o -name '*.ts' -o -name Thumbs.db \) -delete
 cp "$SRC/data/img/xyGrib.icns" "$RES/"
 

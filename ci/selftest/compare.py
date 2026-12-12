@@ -119,8 +119,8 @@ def main():
     def qttr(r, d):
         t = get(r, "data.qtTranslations", {})
         langs = [k for k in ("ru", "fr", "de") if t.get(k)]
-        return (", ".join(langs) if langs else "none (standard dialogs in English)", bool(langs))
-    row("Qt translations (dialogs)", qttr)
+        return (", ".join(langs) if langs else "none (standard dialogs in English)", len(langs) == 3)
+    row("Qt translations (dialogs)", qttr, must="ok")
     def formats(r, d):
         need = {"png", "jpg", "jpeg", "bmp"}
         have = set(get(r, "data.imageFormats.write", []))

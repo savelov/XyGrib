@@ -146,8 +146,9 @@ void SelfTest::checkData ()
     qtTr["path"] = qtTrPath;
     for (const char *lang : {"ru", "fr", "de"}) {
         QTranslator t;
-        qtTr[lang] = t.load(QString("qt_") + lang, qtTrPath)
-                  || t.load(QString("qtbase_") + lang, qtTrPath);
+        const QString file = Util::loadQtTranslation(t, lang);   // as main() does
+        qtTr[lang] = !file.isEmpty();
+        qtTr[QString(lang) + "File"] = file;
     }
     data["qtTranslations"] = qtTr;
 
