@@ -24,6 +24,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QStringList>
 #include <QTimer>
 #include <QPushButton>
+#include <QCheckBox>
 #include <QMenuBar>
 #include <QMenu>
 #include <QMouseEvent>
@@ -437,7 +438,7 @@ int main (int argc, char *argv[])
         // top-level and would not inherit a window stylesheet, so their
         // checkboxes stayed unstyled.
         QString sheet = menuStyleSheetDef + styleSheetDef;
-        sheet.replace("%CHECKMARK%", Util::pathImg("checkmark.png"));
+        sheet.replace("%CHECKMARK%", ":/img/checkmark.png");    // built in
         app.setStyleSheet(sheet);
     }
     win->show();
@@ -482,7 +483,7 @@ int main (int argc, char *argv[])
 
     if (checkMenuKeys) {
         QTimer::singleShot(1500, win, [win]() {
-            QMenuBar *bar = win->menuBar();
+            QMenuBar *bar = win->findChild<QMenuBar *>();
             for (QMenu *m : bar->findChildren<QMenu *>()) {
                 QObject::connect(m, &QMenu::aboutToShow, m, [m]() {
                     fprintf(stderr, "menu-check: shown \"%s\"\n", qPrintable(m->title()));
@@ -506,7 +507,9 @@ int main (int argc, char *argv[])
             dlg.resize(320, 200);
             QPushButton *button = new QPushButton("click me", &dlg);
             button->setGeometry(40, 40, 200, 60);
-            QTimer::singleShot(1000, &dlg, [&dlg, win, button]() {
+            QCheckBox *check = new QCheckBox("check me", &dlg);
+            check->setGeometry(40, 120, 200, 30);
+            QTimer::singleShot(1000, &dlg, [&dlg, win, button, check]() {
                 QWindow *w = dlg.windowHandle();
                 WaylandDialogs *wd = WaylandDialogs::instance();
                 const bool transient = w && w->transientParent() == win->windowHandle();
@@ -537,16 +540,20 @@ int main (int argc, char *argv[])
                 QWidget *behind = win->childAt(win->width() / 2, win->height() / 2);
                 if (!behind) behind = win;
                 behind->installEventFilter(&counter);
-                if (w)
+                if (w) {
                     click(w, QPointF(button->geometry().center()));
+                    // the indicator, at the left of the checkbox
+                    click(w, QPointF(check->geometry().left() + 8, check->geometry().center().y()));
+                }
                 if (win->windowHandle())
                     click(win->windowHandle(), QPointF(behind->mapTo(win, behind->rect().center())));
                 behind->removeEventFilter(&counter);
-                const bool input = dialogClicks == 1 && mainPresses == 0;
+                const bool checkmark = QFile::exists(":/img/checkmark.png");
+                const bool input = dialogClicks == 1 && mainPresses == 0 && check->isChecked();
                 fprintf(stderr, "wayland-dialog-check: transient=%d compositor-modal=%d input-blocked=%d "
-                                "dialog-click=%d main-window-presses=%d: %s\n",
-                        transient, !nonModal, blocking, dialogClicks, mainPresses,
-                        transient && nonModal && blocking && input ? "OK" : "FAIL");
+                                "dialog-click=%d checkbox-checked=%d checkmark-image=%d main-window-presses=%d: %s\n",
+                        transient, !nonModal, blocking, dialogClicks, check->isChecked(), checkmark, mainPresses,
+                        transient && nonModal && blocking && input && checkmark ? "OK" : "FAIL");
                 fflush(stderr);
             });
             QTimer::singleShot(8000, &dlg, &QDialog::accept);
