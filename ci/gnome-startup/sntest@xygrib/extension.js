@@ -17,7 +17,7 @@ export default class SnTest extends Extension {
             log(`sequence ${seq.get_id()} completed=${seq.get_completed()}`));
         // A virtual mouse, so the application gets pointer focus and sets
         // its cursor as it would under a real mouse.
-        const seat = Clutter.get_default_backend().get_default_seat();
+        const seat = (global.stage.context?.get_backend() ?? Clutter.get_default_backend()).get_default_seat();
         const mouse = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
         const moveTo = (x, y) => mouse.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
         moveTo(5, 5);

@@ -48,6 +48,10 @@ timeout $SECS gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x8
 cp "$HOME/shell.log" /tmp/gnome-startup-shell.log 2>/dev/null; cp "$LOG" /tmp/gnome-startup-app.log 2>/dev/null
 
 echo "== GNOME Shell ($MODE)"
+if ! grep -q "\[sntest\].*launching" "$HOME/shell.log"; then
+    echo "-- GNOME Shell log (the probe extension did not run):"
+    grep -vE "dbus-daemon|^\s*$" "$HOME/shell.log" | tail -40
+fi
 grep -E "\[sntest\]|JS ERROR|Extension sntest" "$HOME/shell.log"
 echo "== application (activation token, modal hint, dialog self-check)"
 grep -E "^XDG_ACTIVATION|wayland-dialog-check|xdg_dialog|xdg_activation" "$LOG" \
