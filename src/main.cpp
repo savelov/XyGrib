@@ -24,6 +24,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QStringList>
 #include <QTimer>
 #include <QPushButton>
+#include <QMenuBar>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QWindow>
 #include "DialogBoxBase.h"
@@ -33,6 +35,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QTime>
 #include <QMessageBox>
 #include <QImageWriter>
+#ifdef Q_OS_UNIX
+#include <utime.h>
+#endif
 
 #include "MainWindow.h"
 #include "Settings.h"
@@ -77,8 +82,14 @@ static void integrateAppImage()
         return;
     const QString execLine = "Exec=" + quoted + " %f";
 
+    const QString icons = data + "/icons/hicolor";
+    const QStringList sizes = {"32x32", "48x48", "64x64", "128x128", "256x256"};
+    bool iconsPresent = true;
+    for (const QString &size : sizes)
+        iconsPresent = iconsPresent && QFile::exists(icons + "/" + size + "/apps/xygrib-sun.png");
+
     QFile current(target);
-    if (current.open(QIODevice::ReadOnly)
+    if (iconsPresent && current.open(QIODevice::ReadOnly)
             && QString::fromUtf8(current.readAll()).split('\n').contains(execLine))
         return;                                 // already up to date
     current.close();
@@ -104,15 +115,21 @@ static void integrateAppImage()
     if (!f.commit())
         return;
 
-    // Icons for Icon=xygrib-sun (no icon cache in the user directory, so
-    // GNOME picks new files up without gtk-update-icon-cache).
-    for (const char *size : {"32x32", "48x48", "64x64", "128x128", "256x256"}) {
-        const QString dir = data + "/icons/hicolor/" + size + "/apps";
+    // Icons for Icon=xygrib-sun
+    for (const QString &size : sizes) {
+        const QString dir = icons + "/" + size + "/apps";
         QDir().mkpath(dir);
         QFile::remove(dir + "/xygrib-sun.png");
         QFile::copy(appdir + "/usr/share/icons/hicolor/" + size + "/apps/xygrib.png",
                     dir + "/xygrib-sun.png");
     }
+    // An icon cache in the user's hicolor directory (earlier test builds ran
+    // gtk-update-icon-cache there) hides icons added since; GTK and GNOME
+    // ignore the cache once the theme directory is newer than it, which is
+    // what touching the directory does (as the icon theme spec suggests).
+#ifdef Q_OS_UNIX
+    ::utime(QFile::encodeName(icons).constData(), nullptr);
+#endif
     // Earlier test builds left a launcher that cannot start (Exec=XyGrib).
     QFile old(apps + "/xygrib.desktop");
     if (old.open(QIODevice::ReadOnly)
@@ -126,6 +143,7 @@ static void integrateAppImage()
 int main (int argc, char *argv[])
 {
     bool checkWaylandDialog = false;
+    bool checkMenuKeys = false;
     // Silence a harmless Qt Wayland warning that fires when several
     // top-level surfaces compete for text-input focus.
     if (qEnvironmentVariableIsEmpty("QT_LOGGING_RULES"))
@@ -240,6 +258,12 @@ int main (int argc, char *argv[])
 			// Quit as soon as the event loop starts. Used by the Valgrind
 			// CI job so it sees a full construct/destroy cycle.
 			QTimer::singleShot(0, &app, &QApplication::quit);
+		}
+		else if (str == "-check-menu-keys")
+		{
+			// CI check: opens the first menu and logs which menus show
+			// while the compositor sends arrow keys (GNOME probe).
+			checkMenuKeys = true;
 		}
 		else if (str == "-check-wayland-dialog")
 		{
@@ -455,6 +479,25 @@ int main (int argc, char *argv[])
         // implement folder selection dialog via mainwindow method
     }
 
+
+    if (checkMenuKeys) {
+        QTimer::singleShot(1500, win, [win]() {
+            QMenuBar *bar = win->menuBar();
+            for (QMenu *m : bar->findChildren<QMenu *>()) {
+                QObject::connect(m, &QMenu::aboutToShow, m, [m]() {
+                    fprintf(stderr, "menu-check: shown \"%s\"\n", qPrintable(m->title()));
+                    fflush(stderr);
+                });
+                QObject::connect(m, &QMenu::aboutToHide, m, [m]() {
+                    fprintf(stderr, "menu-check: hidden \"%s\"\n", qPrintable(m->title()));
+                    fflush(stderr);
+                });
+            }
+            win->activateWindow();
+            bar->setActiveAction(bar->actions().value(0));
+        });
+        QTimer::singleShot(12000, win, []() { QApplication::quit(); });
+    }
 
     if (checkWaylandDialog) {
         QTimer::singleShot(500, win, [win]() {

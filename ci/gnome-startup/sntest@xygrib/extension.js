@@ -21,9 +21,29 @@ export default class SnTest extends Extension {
         const seat = (global.stage.context?.get_backend() ?? Clutter.get_default_backend()).get_default_seat();
         const mouse = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
         const moveTo = (x, y) => mouse.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
+        // A virtual keyboard: with SNTEST_KEYS set, press the listed keys
+        // (Clutter key names, e.g. "Right Right Left") one per second once
+        // the application has a window.
+        const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        const keys = (GLib.getenv('SNTEST_KEYS') ?? '').split(' ').filter(k => k);
+        let keysStarted = false;
+        const pressKeys = () => {
+            if (keysStarted || !keys.length) return;
+            keysStarted = true;
+            keys.forEach((k, i) => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3500 + 1000 * i, () => {
+                const sym = Clutter[`KEY_${k}`];
+                const focus = global.display.get_focus_window();
+                log(`key ${k} (focus: ${focus?.get_title()} type=${focus?.get_window_type()})`);
+                const t = GLib.get_monotonic_time();
+                keyboard.notify_keyval(t, sym, Clutter.KeyState.PRESSED);
+                keyboard.notify_keyval(t + 1000, sym, Clutter.KeyState.RELEASED);
+                return false;
+            }));
+        };
         moveTo(5, 5);
         global.display.connect('window-created', (_d, w) => {
-            log(`window-created title=${w.get_title()} wm_class=${w.get_wm_class()}`);
+            log(`window-created title=${w.get_title()} wm_class=${w.get_wm_class()} type=${w.get_window_type()}`);
+            pressKeys();
             w.connect('notify::wm-class', () => log(`window app_id/wm_class=${w.get_wm_class()}`));
             const checkTitle = () => {
                 if (w.get_title() === 'wayland-check' && !w._sntestMoved) {
