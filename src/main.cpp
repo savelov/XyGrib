@@ -22,7 +22,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QProcess>
 #include <QStringList>
 #include <QTimer>
-#include <QElapsedTimer>
 #include <QWindow>
 #include "DialogBoxBase.h"
 #include <QIcon>
@@ -75,20 +74,8 @@ static void installAppImageIcon()
 }
 
 
-// Startup timing. The Wayland compositor shows a busy cursor while the
-// main thread is blocked; these markers show which stage takes the time.
-static QElapsedTimer gStartupTimer;
-static void stage(const char *name)
-{
-    fprintf(stderr, "[startup] %lld ms  %s\n",
-            (long long) gStartupTimer.elapsed(), name);
-    fflush(stderr);
-}
-
 int main (int argc, char *argv[])
 {
-    gStartupTimer.start();
-    stage("main");
     // Silence a harmless Qt Wayland warning that fires when several
     // top-level surfaces compete for text-input focus.
     if (qEnvironmentVariableIsEmpty("QT_LOGGING_RULES"))
@@ -152,9 +139,7 @@ int main (int argc, char *argv[])
    //----------------------------------------------------------
     // Fonts
     //----------------------------------------------------------
-	stage("fonts");
 	Font::loadAllFonts();
-	stage("fonts done");
 
 	//----------------------------------------------------------
     // Load language
@@ -350,7 +335,6 @@ int main (int argc, char *argv[])
     //====================================================
     // Open main window
     //====================================================
-	stage("proxy");
 	Util::setApplicationProxy ();
 
 	MainWindow *win = new MainWindow (800, 600);
@@ -385,9 +369,7 @@ int main (int argc, char *argv[])
         sheet.replace("%CHECKMARK%", Util::pathImg("checkmark.png"));
         app.setStyleSheet(sheet);
     }
-    stage("show");
     win->show();
-    stage("shown");
     //-------------------------------------------------------------------
     // Open file (command line parameter or last open)
     //-------------------------------------------------------------------
@@ -416,9 +398,7 @@ int main (int argc, char *argv[])
 		}
 		if (QFile::exists(filename))
 		{
-			stage("open file");
 			win->openMeteoDataFile (filename);
-			stage("file opened");
 		}
 
 	}
@@ -429,38 +409,9 @@ int main (int argc, char *argv[])
     }
 
 
-    // The window is shown before exec(), so the shell never gets the
-    // "startup complete" signal and keeps the busy cursor until its own
-    // timeout. Once the loop runs, raise the window (which completes the
-    // startup notification) and clear any stuck cursor.
-    QTimer::singleShot(0, win, [win]() {
-        win->raise();
-        win->activateWindow();
-        while (QApplication::overrideCursor())
-            QApplication::restoreOverrideCursor();
-        // Leave a real cursor set. unsetCursor() means "no preference",
-        // and GNOME then keeps its startup busy cursor for its own
-        // timeout (~10s) even though the app is idle. An explicit arrow
-        // gives it a cursor to show instead.
-        win->setCursor(Qt::ArrowCursor);
-        stage("ready");
-    });
-    // Heartbeat: if these appear while the cursor spins, the app is idle
-    // and the busy cursor is the compositor's, not a blocked main thread.
-    for (int s : {1, 2, 4, 8})
-        QTimer::singleShot(s * 1000, [s]() {
-            char buf[16];
-            snprintf(buf, sizeof buf, "beat %ds", s);
-            stage(buf);
-        });
-
-    // Defer the version check until the window is up and idle. Doing it
-    // before exec() meant a slow DNS blocked the first frames and the
-    // compositor showed a busy cursor for the whole resolver timeout.
-    stage("exec");
-    // Automatic version check disabled while we isolate the startup busy
-    // cursor. The manual check in the Help menu still works.
-    // QTimer::singleShot(1500, win, [win]() { win->checkUpdates(); });
+    // Check for a new version once the window is up and idle (the lookup
+    // runs off the main thread, see MainWindow::slotCheckForUpdates).
+    QTimer::singleShot(1500, win, [win]() { win->checkUpdates(); });
 
     return QApplication::exec();
 }

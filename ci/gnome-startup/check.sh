@@ -40,4 +40,16 @@ echo "== application (environment, [startup] markers, Wayland activation and app
 # 6 wait, 8 crosshair; set_cursor is a picture cursor (the map's cross)
 grep -E "^XDG_ACTIVATION|\[startup\]|xdg_activation|set_app_id|wl_pointer@[0-9]+\.(enter|leave)|set_shape|wl_pointer@[0-9]+\.set_cursor|wp_cursor_shape_manager" "$LOG" \
     | grep -v "global(" | cut -c1-160 | head -120
-grep -q "pending startup sequences: 0" "$HOME/shell.log"
+# GNOME shows the busy cursor while a launch is pending. Fail if it lasts
+# longer than a normal start (GNOME's own timeout is 15 s).
+LIMIT_MS=${LIMIT_MS:-8000}
+awk -v limit="$LIMIT_MS" '
+    /\[sntest\].*launching/ { t0 = $2 }
+    /\[sntest\].*pending startup sequences:/ { busy = ($NF != "0" && $0 ~ /busy/); if (!busy) tend = $2 }
+    END {
+        if (t0 == "") { print "FAIL: GNOME Shell did not launch the application"; exit 1 }
+        if (busy)      { print "FAIL: busy cursor still on when the test ended"; exit 1 }
+        d = tend - t0
+        printf "busy cursor for %d ms after launch (limit %d ms)\n", d, limit
+        if (d > limit) { print "FAIL: a launch stayed pending (busy cursor) too long"; exit 1 }
+    }' "$HOME/shell.log"
