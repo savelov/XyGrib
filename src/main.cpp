@@ -20,6 +20,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QDir>
 #include <QFile>
 #include <QSaveFile>
+#include <QFileInfo>
+#include <QDateTime>
 #include <QStandardPaths>
 #include <QStringList>
 #include <QTimer>
@@ -90,10 +92,25 @@ static void integrateAppImage()
     for (const QString &size : sizes)
         iconsPresent = iconsPresent && QFile::exists(icons + "/" + size + "/apps/xygrib-sun.png");
 
+    // GNOME Shell (like GTK) rescans an icon theme folder only when the
+    // folder's own modification time changes, not when files are added to
+    // its size subfolders. If hicolor already existed when the icons were
+    // copied (it usually does), the running shell never sees them and the
+    // dock shows a generic icon. Touch it whenever our icons are newer.
+    auto refreshIconTheme = [&icons]() {
+#ifdef Q_OS_UNIX
+        ::utime(QFile::encodeName(icons).constData(), nullptr);
+#endif
+    };
+
     QFile current(target);
     if (iconsPresent && current.open(QIODevice::ReadOnly)
-            && QString::fromUtf8(current.readAll()).split('\n').contains(execLine))
-        return;                                 // already up to date
+            && QString::fromUtf8(current.readAll()).split('\n').contains(execLine)) {
+        const QDateTime iconTime = QFileInfo(icons + "/48x48/apps/xygrib-sun.png").lastModified();
+        if (QFileInfo(icons).lastModified() < iconTime)
+            refreshIconTheme();
+        return;                                 // launcher up to date
+    }
     current.close();
 
     QFile tmpl(appdir + "/usr/share/applications/org.opengribs.XyGrib.desktop");
@@ -125,13 +142,9 @@ static void integrateAppImage()
         QFile::copy(appdir + "/usr/share/icons/hicolor/" + size + "/apps/xygrib.png",
                     dir + "/xygrib-sun.png");
     }
-    // An icon cache in the user's hicolor directory (earlier test builds ran
-    // gtk-update-icon-cache there) hides icons added since; GTK and GNOME
-    // ignore the cache once the theme directory is newer than it, which is
-    // what touching the directory does (as the icon theme spec suggests).
-#ifdef Q_OS_UNIX
-    ::utime(QFile::encodeName(icons).constData(), nullptr);
-#endif
+    // Also makes GNOME ignore an icon cache that earlier test builds left in
+    // hicolor (gtk-update-icon-cache), which would hide the new icons.
+    refreshIconTheme();
     // Earlier test builds left a launcher that cannot start (Exec=XyGrib).
     QFile old(apps + "/xygrib.desktop");
     if (old.open(QIODevice::ReadOnly)
@@ -435,12 +448,14 @@ int main (int argc, char *argv[])
 	//---------------------
     // dark skin?
     if (Util::getSetting("showDarkSkin", true).toBool()){
-        // On the application, not just the window: Wayland dialogs are
-        // top-level and would not inherit a window stylesheet, so their
-        // checkboxes stayed unstyled.
-        QString sheet = menuStyleSheetDef + styleSheetDef;
+        // As in the Qt 5 version: menus for the whole application, the rest
+        // for the main window and its children (dialogs keep the main window
+        // as parent). On the application it would also restyle every QLabel
+        // (a QFrame) in the meteotable cells with the grey background.
+        QString sheet = styleSheetDef;
         sheet.replace("%CHECKMARK%", ":/img/checkmark.png");    // built in
-        app.setStyleSheet(sheet);
+        app.setStyleSheet(menuStyleSheetDef);
+        win->setStyleSheet(sheet);
     }
     win->show();
     //-------------------------------------------------------------------
