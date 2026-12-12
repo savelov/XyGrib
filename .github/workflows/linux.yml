@@ -176,6 +176,14 @@ jobs:
             || { echo "Wayland dialog is not top-level (not draggable)"; exit 1; }
           echo "OK: Wayland dialog is top-level"
 
+      # Launch the AppImage from a real (headless) GNOME Shell, as the dock
+      # does, and check that GNOME ends the launch (and its busy cursor) once
+      # the window is up, instead of waiting for its own timeout.
+      - name: GNOME startup notification check
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends gnome-shell dbus-user-session >/dev/null
+          ci/gnome-startup/check.sh dist/*.AppImage 40
+
       # HTTPS from the packaged Qt (XyGrib downloads GRIBs over https). Ubuntu's
       # Qt 5 loads the system OpenSSL 3 at run time, as it will on the user's
       # machine; the test program uses the Qt libraries inside the AppImage.
