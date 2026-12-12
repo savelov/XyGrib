@@ -20,7 +20,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cassert>
 
 #include <QApplication>
-#include <QGuiApplication>
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
@@ -312,18 +311,12 @@ void Terrain::setMapQuality (int q) {
         quality = q;
         pleaseWait = true;
         //update();
-        // On Wayland a cursor set before the window is mapped sticks: this
-        // runs during construction, the restore is lost, and the compositor
-        // shows a busy cursor for its timeout. Skip it there.
-        const bool wayland = QGuiApplication::platformName().contains("wayland");
         QCursor oldcursor = cursor();
-        if (!wayland)
-            setCursor(Qt::WaitCursor);
+        setCursor(Qt::WaitCursor);
             drawer->gshhsReader.get()->setUserPreferredQuality(q);
             isEarthMapValid = false;
             update();
-        if (!wayland)
-            setCursor(oldcursor);
+        setCursor(oldcursor);
         pleaseWait = false;
     }
 }
@@ -1102,11 +1095,9 @@ void Terrain::paintEvent(QPaintEvent *)
     if (!isResizing || !firstDrawingIsDone)
     {
 		firstDrawingIsDone = true;
-        // Draw the map and the GRIB data.
-        // Do not set a WaitCursor here. Changing the cursor inside
-        // paintEvent is unreliable on Wayland: the compositor can keep the
-        // busy cursor after the paint returns, so the pointer spins even
-        // though the map is fully drawn.
+        // Draw the map and the GRIB data
+        QCursor oldcursor = cursor();
+        setCursor(Qt::WaitCursor);
         
         // the plotter is not set while a file is being loaded: draw only the map
         if (currentFileType == DATATYPE_GRIB && griddedPlot != nullptr) {
@@ -1116,6 +1107,7 @@ void Terrain::paintEvent(QPaintEvent *)
             drawer->draw_GSHHS (pnt, mustRedraw, isEarthMapValid, proj);
         }
 		
+        setCursor(oldcursor);
 		isEarthMapValid = true;
 		mustRedraw = false;
 		pleaseWait = false;

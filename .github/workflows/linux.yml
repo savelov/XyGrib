@@ -166,15 +166,16 @@ jobs:
             || { echo "XyGrib did not run as a Wayland client"; exit 1; }
           echo "OK: runs natively on Wayland"
 
-          # Dialog movability: on Wayland a dialog must be top-level with no
-          # transient parent, or GNOME will not let it be dragged. Run while
-          # Weston is still up, through the AppImage so data/ is found.
+          # Modal dialogs on Wayland (WaylandDialogs): still a transient child
+          # of the main window, but not modal for the compositor (so GNOME does
+          # not attach it and it can be dragged); XyGrib blocks input to the
+          # main window itself. Through the AppImage so data/ is found.
           timeout 20 "$app" -Ini:appLanguage=en -check-wayland-dialog > dlg.log 2>&1 || true
           cat dlg.log
           kill %1 || true
-          grep -q "wayland-dialog-check: OK" dlg.log \
-            || { echo "Wayland dialog is not top-level (not draggable)"; exit 1; }
-          echo "OK: Wayland dialog is top-level"
+          grep -q "^wayland-dialog-check: .*: OK$" dlg.log \
+            || { echo "Wayland modal dialog check failed (see WaylandDialogs.h)"; exit 1; }
+          echo "OK: modal dialog is a movable transient dialog, input to the main window blocked"
 
       # Launch the AppImage from a real (headless) GNOME Shell, as the dock
       # does, and check that GNOME ends the launch (and its busy cursor) once
@@ -183,6 +184,10 @@ jobs:
         run: |
           sudo apt-get install -y -qq --no-install-recommends gnome-shell dbus-user-session >/dev/null
           ci/gnome-startup/check.sh dist/*.AppImage 40
+          # A modal dialog must be movable on GNOME (not attached to the main window)
+          MODE=dialog ci/gnome-startup/check.sh dist/*.AppImage 25
+          # Control: with GNOME's own modal handling the dialog is attached
+          MODE=dialog-native ci/gnome-startup/check.sh dist/*.AppImage 25
 
       # HTTPS from the packaged Qt (XyGrib downloads GRIBs over https). Ubuntu's
       # Qt 5 loads the system OpenSSL 3 at run time, as it will on the user's

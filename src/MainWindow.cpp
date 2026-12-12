@@ -1042,11 +1042,8 @@ void MainWindow::setMenubarItems()
 //-------------------------------------------------
 void MainWindow::openMeteoDataFile (const QString& fileName)
 {
-	// On Wayland a wait cursor set during load sticks after the restore,
-	// so the pointer keeps spinning once the file is drawn. Skip it there.
-	const bool wayland = QGuiApplication::platformName().contains("wayland");
-	if (!wayland)
-		QApplication::setOverrideCursor(Qt::WaitCursor);
+	QCursor oldcursor = cursor();
+	setCursor(Qt::WaitCursor);
 	FileDataType meteoFileType = DATATYPE_NONE;
     colorScaleWidget->setColorScale (nullptr, DataCode());
     dateChooser->reset ();
@@ -1057,11 +1054,6 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
 		meteoFileType = terre->loadMeteoDataFile (fileName, zoom);
 		if (meteoFileType != DATATYPE_NONE)
 			Util::setSetting("gribFileName",  fileName);
-		// The progress dialog sets a wait cursor. On Wayland its restore is
-		// lost, so clear any override and let the map's cross cursor show.
-		if (wayland)
-			while (QApplication::overrideCursor())
-				QApplication::restoreOverrideCursor();
 	}
 	
 	GriddedPlotter *plotter = terre->getGriddedPlotter();
@@ -1124,8 +1116,7 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
 		dateChooser->setVisible (false);
 		menuBar->updateListeDates({} , 0);
 	}
-	if (!wayland)
-		QApplication::restoreOverrideCursor();
+	setCursor(oldcursor);
 }
 //-------------------------------------------------------
 void MainWindow::slotUseJetStreamColorMap (bool b) 
@@ -1667,14 +1658,7 @@ void MainWindow::slotHelp_APropos()
 }
 //-------------------------------------------------
 void MainWindow::slotHelp_AProposQT() {
-	// aboutQt() creates an internal dialog we cannot flag. On Wayland that
-	// dialog is not movable, so show a regular message box instead.
-	Util::information(this, tr("About Qt"),
-		tr("This program uses Qt version %1.\n\n"
-		   "Qt is a C++ toolkit for cross-platform application development.\n\n"
-		   "Qt is available under the GNU (L)GPL and a commercial license.\n"
-		   "See https://www.qt.io for more information.")
-		.arg(QT_VERSION_STR));
+	QMessageBox::aboutQt (this);
 }
 
 //-------------------------------------------------

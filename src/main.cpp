@@ -19,11 +19,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QApplication>
 #include <QDir>
 #include <QFile>
-#include <QProcess>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QStringList>
 #include <QTimer>
 #include <QWindow>
 #include "DialogBoxBase.h"
+#include "WaylandDialogs.h"
 #include <QIcon>
 #include <QTranslator>
 #include <QTime>
@@ -42,56 +44,104 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //===========================================================
 
-// Copy the AppImage desktop file and sun icon into the user directories so
-// GNOME uses the current icon. A previous run may have left the old
-// wind-barb icon there; the dock keeps using it until it is replaced.
-static void installAppImageIcon()
+// Desktop integration of the AppImage: a launcher in the user's menu, so
+// GNOME shows XyGrib's name and icon for its window (app id
+// org.opengribs.XyGrib, from the organisation domain) and it can be started
+// and pinned from the dock. Written only when it is missing or points at
+// another file (the AppImage was moved or replaced), not on every start.
+// Exec= argument for path, or empty if path has characters that need the
+// desktop entry's double escaping (", `, $, \), which we do not attempt.
+static QString desktopExecQuote(const QString &path)
 {
+    for (QChar c : QStringLiteral("\"`$\\"))
+        if (path.contains(c))
+            return QString();
+    QString q = path;
+    q.replace("%", "%%");
+    return "\"" + q + "\"";
+}
+
+static void integrateAppImage()
+{
+    const QString appimage = qEnvironmentVariable("APPIMAGE");
     const QString appdir = qEnvironmentVariable("APPDIR");
-    if (appdir.isEmpty())
+    if (appimage.isEmpty() || appdir.isEmpty())
         return;
-    const QString home = QDir::homePath();
-    const QString apps = home + "/.local/share/applications";
-    QDir().mkpath(apps);
-    QFile::remove(apps + "/xygrib.desktop");
-    QFile::copy(appdir + "/usr/share/applications/org.opengribs.XyGrib.desktop",
-                 apps + "/org.opengribs.XyGrib.desktop");
-    const QStringList sizes = {"32x32","48x48","64x64","128x128","256x256"};
-    for (const QString &s : sizes) {
-        const QString dir = home + "/.local/share/icons/hicolor/" + s + "/apps";
-        QDir().mkpath(dir);
-        const QString src = appdir + "/usr/share/icons/hicolor/" + s + "/apps/xygrib.png";
-        const QString dst = dir + "/xygrib.png";
-        QFile::remove(dst);
-        QFile::copy(src, dst);
-        QFile::remove(dir + "/xygrib-sun.png");
-        QFile::copy(src, dir + "/xygrib-sun.png");
+    const QString data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    const QString apps = data + "/applications";
+    const QString target = apps + "/org.opengribs.XyGrib.desktop";
+    const QString quoted = desktopExecQuote(appimage);
+    if (quoted.isEmpty())
+        return;
+    const QString execLine = "Exec=" + quoted + " %f";
+
+    QFile current(target);
+    if (current.open(QIODevice::ReadOnly)
+            && QString::fromUtf8(current.readAll()).split('\n').contains(execLine))
+        return;                                 // already up to date
+    current.close();
+
+    QFile tmpl(appdir + "/usr/share/applications/org.opengribs.XyGrib.desktop");
+    if (!tmpl.open(QIODevice::ReadOnly))
+        return;
+    QStringList out;
+    for (const QString &line : QString::fromUtf8(tmpl.readAll()).split('\n')) {
+        if (line.startsWith("Exec=") || line.startsWith("TryExec=")
+                || line.startsWith("StartupWMClass="))
+            continue;
+        out << line;
+        if (line == "[Desktop Entry]")
+            out << execLine << "TryExec=" + appimage
+                << "StartupWMClass=org.opengribs.XyGrib";
     }
-    // Refresh the icon cache in the background. A synchronous call here
-    // stalled startup and the compositor showed a busy cursor.
-    QProcess::startDetached("gtk-update-icon-cache",
-                            {"-f", "-t", home + "/.local/share/icons/hicolor"});
+    QDir().mkpath(apps);
+    QSaveFile f(target);
+    if (!f.open(QIODevice::WriteOnly))
+        return;
+    f.write(out.join('\n').toUtf8());
+    if (!f.commit())
+        return;
+
+    // Icons for Icon=xygrib-sun (no icon cache in the user directory, so
+    // GNOME picks new files up without gtk-update-icon-cache).
+    for (const char *size : {"32x32", "48x48", "64x64", "128x128", "256x256"}) {
+        const QString dir = data + "/icons/hicolor/" + size + "/apps";
+        QDir().mkpath(dir);
+        QFile::remove(dir + "/xygrib-sun.png");
+        QFile::copy(appdir + "/usr/share/icons/hicolor/" + size + "/apps/xygrib.png",
+                    dir + "/xygrib-sun.png");
+    }
+    // Earlier test builds left a launcher that cannot start (Exec=XyGrib).
+    QFile old(apps + "/xygrib.desktop");
+    if (old.open(QIODevice::ReadOnly)
+            && QString::fromUtf8(old.readAll()).split('\n').contains("Exec=XyGrib")) {
+        old.close();
+        old.remove();
+    }
 }
 
 
 int main (int argc, char *argv[])
 {
+    bool checkWaylandDialog = false;
     // Silence a harmless Qt Wayland warning that fires when several
     // top-level surfaces compete for text-input focus.
     if (qEnvironmentVariableIsEmpty("QT_LOGGING_RULES"))
         qputenv("QT_LOGGING_RULES", "qt.qpa.wayland.textinput=false");
     QApplication app(argc, argv);
+    // Movable modal dialogs on Wayland (see WaylandDialogs.h)
+    WaylandDialogs::install();
     // Lets GNOME/Wayland match the window to the desktop file so the
-    // dock uses the Icon= entry instead of the tiny window icon.
-    // Skip it inside an AppImage: the runtime already registered the
-    // desktop file, and a second registration fails with
-    // "Connection already associated with an application ID". That
-    // portal call blocks for its timeout (~15s) and the compositor
-    // shows a busy cursor the whole time.
+    // dock uses the Icon= entry instead of the tiny window icon. In the
+    // AppImage the app id comes from the organisation domain instead
+    // (org.opengribs.XyGrib), matching the launcher integrateAppImage()
+    // writes; setting a desktop file name there was reported to make the
+    // portal registration fail ("Connection already associated with an
+    // application ID").
     if (qEnvironmentVariableIsEmpty("APPIMAGE"))
         app.setDesktopFileName("xygrib");
     else
-        installAppImageIcon();
+        integrateAppImage();
     // Application-wide icon (sun, same as Windows/macOS). The window
     // icon is set later; this covers the taskbar before the window exists.
     {
@@ -191,18 +241,13 @@ int main (int argc, char *argv[])
 		}
 		else if (str == "-check-wayland-dialog")
 		{
-			// CI check: a dialog on Wayland must be a top-level window with
-			// no transient parent, otherwise GNOME will not let it be dragged.
-			QTimer::singleShot(0, &app, []() {
-				DialogBoxBase dlg(nullptr);
-				dlg.setWindowTitle("wayland-check");
-				dlg.show();
-				QWindow *w = dlg.windowHandle();
-				const bool top = w && w->transientParent() == nullptr
-					&& (dlg.windowFlags() & Qt::Window);
-				fprintf(stderr, "wayland-dialog-check: %s\n", top ? "OK" : "FAIL");
-				QApplication::exit(top ? 0 : 1);
-			});
+			// CI check of WaylandDialogs: a modal dialog (exec) stays a
+			// transient child of the main window, is shown to the compositor
+			// as non-modal (so GNOME does not attach it and it can be
+			// dragged), and input to the main window is blocked meanwhile.
+			// The dialog stays open for a few seconds so a compositor-side
+			// test can try to move it.
+			checkWaylandDialog = true;
 		}
     }
 
@@ -408,6 +453,31 @@ int main (int argc, char *argv[])
         // implement folder selection dialog via mainwindow method
     }
 
+
+    if (checkWaylandDialog) {
+        QTimer::singleShot(500, win, [win]() {
+            DialogBoxBase dlg(win);
+            dlg.setWindowTitle("wayland-check");
+            dlg.resize(320, 200);
+            QTimer::singleShot(1000, &dlg, [&dlg, win]() {
+                QWindow *w = dlg.windowHandle();
+                WaylandDialogs *wd = WaylandDialogs::instance();
+                const bool transient = w && w->transientParent() == win->windowHandle();
+                const bool nonModal = w && w->modality() == Qt::NonModal;
+                const bool blocking = wd && wd->modalDialog() == &dlg
+                                      && wd->blocks(win) && !wd->blocks(&dlg);
+                fprintf(stderr, "wayland-dialog-check: transient=%d compositor-modal=%d input-blocked=%d: %s\n",
+                        transient, !nonModal, blocking,
+                        transient && nonModal && blocking ? "OK" : "FAIL");
+                fflush(stderr);
+            });
+            QTimer::singleShot(8000, &dlg, &QDialog::accept);
+            dlg.exec();
+            fprintf(stderr, "wayland-dialog-check: dialog closed, input-blocked=%d\n",
+                    WaylandDialogs::instance() && WaylandDialogs::instance()->blocks(win));
+            QApplication::quit();
+        });
+    }
 
     // Check for a new version once the window is up and idle (the lookup
     // runs off the main thread, see MainWindow::slotCheckForUpdates).

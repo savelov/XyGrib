@@ -24,7 +24,29 @@ export default class SnTest extends Extension {
         global.display.connect('window-created', (_d, w) => {
             log(`window-created title=${w.get_title()} wm_class=${w.get_wm_class()}`);
             w.connect('notify::wm-class', () => log(`window app_id/wm_class=${w.get_wm_class()}`));
+            const checkTitle = () => {
+                if (w.get_title() === 'wayland-check' && !w._sntestMoved) {
+                    w._sntestMoved = true;
+                    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => { tryMove(w); return false; });
+                }
+            };
+            w.connect('notify::title', checkTitle);
+            checkTitle();
         });
+        // Move the test dialog as a title-bar drag would, and see whether
+        // GNOME lets it go (an attached modal dialog stays on its parent).
+        const tryMove = w => {
+            const parent = w.get_transient_for();
+            const r = w.get_frame_rect();
+            log(`dialog: transient_for="${parent?.get_title()}" type=${w.get_window_type()} attached=${w.is_attached_dialog()}`);
+            w.move_frame(true, r.x + 150, r.y + 100);
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
+                const n = w.get_frame_rect();
+                const moved = Math.abs(n.x - r.x - 150) <= 2 && Math.abs(n.y - r.y - 100) <= 2;
+                log(`dialog moved: ${moved ? 'yes' : 'no'} (${r.x},${r.y} -> ${n.x},${n.y})`);
+                return false;
+            });
+        };
         // Every second hover the centre of the largest window (the main
         // window), moving a little so the application sees motion.
         let k = 0;

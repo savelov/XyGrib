@@ -30,11 +30,12 @@ for t in linuxdeploy linuxdeploy-plugin-qt; do
         chmod +x "$f"
     fi
 done
-# appimagetool is used to re-pack after we strip OpenSSL from the AppDir
+# appimagetool (the maintained AppImage/appimagetool, not the retired
+# AppImageKit) re-packs the AppDir after OpenSSL is stripped from it
 f="$TOOLS/appimagetool-$ARCH.AppImage"
 if [ ! -x "$f" ]; then
     curl -fsSL -o "$f" \
-        "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-$ARCH.AppImage"
+        "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$ARCH.AppImage"
     chmod +x "$f"
 fi
 
@@ -72,7 +73,7 @@ Exec=XyGrib
 Icon=xygrib-sun
 Terminal=false
 Categories=Science;Geoscience;Education;
-StartupNotify=false
+StartupNotify=true
 EOF
 
 # qmake tells the Qt plugin where Qt lives
