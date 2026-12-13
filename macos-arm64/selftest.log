@@ -1,0 +1,9 @@
+selftest: output /Users/runner/work/_temp/selftest-macos-arm64
+selftest: opening /Users/runner/work/XyGrib/XyGrib/ci/gnome-startup/test.grib2
+selftest: downloading GFS
+selftest: GFS ok
+selftest: downloading ICON-EU
+selftest: ICON-EU ok
+selftest: downloading ICON
+selftest: ICON ok
+selftest: report written

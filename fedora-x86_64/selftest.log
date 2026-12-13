@@ -1,0 +1,10 @@
+selftest: output /__w/_temp/selftest-fedora-x86_64
+selftest: opening /__w/XyGrib/XyGrib/ci/selftest/../gnome-startup/test.grib2
+selftest: downloading GFS
+selftest: GFS ok
+selftest: downloading ICON-EU
+selftest: ICON-EU ok
+selftest: downloading ICON
+selftest: retrying ICON: timeout (240 s)
+selftest: ICON ok
+selftest: report written

@@ -1,0 +1,41 @@
+Date: 2026-12-13 UTC
+[06:38:37.099] weston 15.0.2
+               https://wayland.freedesktop.org
+               Bug reports to: https://gitlab.freedesktop.org/wayland/weston/issues/
+               Build: 15.0.2
+[06:38:37.100] Command line: weston --backend=headless-backend.so --socket=wl-st --idle-time=0
+[06:38:37.100] OS: Linux, 7.0.0-1020-azure, #21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:36:36 UTC 2026, x86_64
+[06:38:37.100] Flight recorder: enabled, scopes subscribed: log
+[06:38:37.100] Starting with no config file.
+[06:38:37.100] Output repaint window is 7 ms maximum.
+[06:38:37.100] Loading module '/usr/lib64/libweston-15/headless-backend.so'
+[06:38:37.103] Registered plugin API 'weston_windowed_output_api_headless_v2' of size 16
+[06:38:37.103] Color manager: no-op
+                 protocol support: no
+[06:38:37.103] Color representation not supported by renderer
+[06:38:37.103] Output 'headless' attempts EOTF mode SDR and colorimetry mode default.
+[06:38:37.103] Output 'headless' using color profile: stock sRGB color profile
+[06:38:37.103] Output 'headless' enabled with head(s) headless
+[06:38:37.103] Compositor capabilities:
+               arbitrary surface rotation: no
+               screen capture uses y-flip: no
+               cursor planes: no
+               arbitrary resolutions: no
+               view mask clipping: no
+               explicit sync: no
+               color operations: no
+               color representation: no
+               presentation clock: CLOCK_MONOTONIC_RAW, id 4
+               presentation clock resolution: 0.000000001 s
+[06:38:37.103] Loading module '/usr/lib64/weston/desktop-shell.so'
+[06:38:37.104] launching '/usr/libexec/weston-keyboard'
+[06:38:37.104] launching '/usr/libexec/weston-desktop-shell'
+could not load cursor 'dnd-move'
+could not load cursor 'dnd-copy'
+could not load cursor 'dnd-none'
+could not load cursor 'dnd-move'
+could not load cursor 'dnd-copy'
+could not load cursor 'dnd-none'
+[06:38:58.711] caught signal 15
+[06:38:58.711] BUG: finalizing a layer with views still on it.
+[06:38:58.711] no-op renderer SHM seed: 61

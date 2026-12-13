@@ -1,0 +1,39 @@
+Date: 2026-12-13 UTC
+[06:29:23.575] weston 15.0.2
+               https://wayland.freedesktop.org
+               Bug reports to: https://gitlab.freedesktop.org/wayland/weston/issues/
+               Build: 15.0.2
+[06:29:23.575] Command line: weston --backend=headless-backend.so --socket=wl-st --idle-time=0
+[06:29:23.575] OS: Linux, 7.0.0-1018-aws, #19~24.04.1-Ubuntu SMP PREEMPT Thu Nov 12 17:17:32 UTC 2026, x86_64
+[06:29:23.575] Flight recorder: enabled, scopes subscribed: log
+[06:29:23.575] Starting with no config file.
+[06:29:23.575] Output repaint window is 7 ms maximum.
+[06:29:23.575] Loading module '/usr/lib64/libweston-15/headless-backend.so'
+[06:29:23.578] Registered plugin API 'weston_windowed_output_api_headless_v2' of size 16
+[06:29:23.578] Color manager: no-op
+                 protocol support: no
+[06:29:23.578] Color representation not supported by renderer
+[06:29:23.578] Output 'headless' attempts EOTF mode SDR and colorimetry mode default.
+[06:29:23.578] Output 'headless' using color profile: stock sRGB color profile
+[06:29:23.578] Output 'headless' enabled with head(s) headless
+[06:29:23.578] Compositor capabilities:
+               arbitrary surface rotation: no
+               screen capture uses y-flip: no
+               cursor planes: no
+               arbitrary resolutions: no
+               view mask clipping: no
+               explicit sync: no
+               color operations: no
+               color representation: no
+               presentation clock: CLOCK_MONOTONIC_RAW, id 4
+               presentation clock resolution: 0.000000001 s
+[06:29:23.578] Loading module '/usr/lib64/weston/desktop-shell.so'
+[06:29:23.579] launching '/usr/libexec/weston-keyboard'
+[06:29:23.579] launching '/usr/libexec/weston-desktop-shell'
+could not load cursor 'dnd-copy'
+could not load cursor 'dnd-none'
+could not load cursor 'dnd-copy'
+could not load cursor 'dnd-none'
+[06:38:06.914] caught signal 15
+[06:38:06.914] BUG: finalizing a layer with views still on it.
+[06:38:06.914] no-op renderer SHM seed: 69

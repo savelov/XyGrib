@@ -1,0 +1,13 @@
+Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+Qt depends on a UTF-8 locale, and has switched to "C.UTF-8" instead.
+If this causes problems, reconfigure your locale. See the locale(1) manual
+for more information.
+selftest: output /__w/_temp/selftest-appimage-on-ubuntu2604-x11
+selftest: opening /__w/XyGrib/XyGrib/ci/selftest/../gnome-startup/test.grib2
+selftest: downloading GFS
+selftest: GFS ok
+selftest: downloading ICON-EU
+selftest: ICON-EU ok
+selftest: downloading ICON
+selftest: ICON ok
+selftest: report written

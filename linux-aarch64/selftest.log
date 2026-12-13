@@ -1,0 +1,9 @@
+selftest: output /home/runner/work/_temp/selftest/selftest-linux-aarch64
+selftest: opening /home/runner/work/XyGrib/XyGrib/ci/selftest/../gnome-startup/test.grib2
+selftest: downloading GFS
+selftest: GFS ok
+selftest: downloading ICON-EU
+selftest: ICON-EU ok
+selftest: downloading ICON
+selftest: ICON ok
+selftest: report written

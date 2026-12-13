@@ -1,0 +1,365 @@
+{
+    "data": {
+        "dataDir": "/tmp/appimage_extracted_b57a1c32f90f8019bca740776e049e01/usr/",
+        "dataDirExists": true,
+        "files": {
+            "data/colors/colors_deltatemp_celcius.txt": true,
+            "data/fonts/liberation-fonts/LiberationMono-Bold.ttf": true,
+            "data/gis/cities_10k-more.txt.gz": true,
+            "data/gis/countries_en.txt.gz": true,
+            "data/img/checkmark.png": true,
+            "data/img/xyGrib_32.xpm": true,
+            "data/img/xyGrib_sun.png": true,
+            "data/maps/gshhs/gshhs_2.rim": true
+        },
+        "imageFormats": {
+            "read": [
+                "bmp",
+                "cur",
+                "gif",
+                "ico",
+                "jfif",
+                "jpeg",
+                "jpg",
+                "pbm",
+                "pgm",
+                "png",
+                "ppm",
+                "svg",
+                "svgz",
+                "xbm",
+                "xpm"
+            ],
+            "write": [
+                "bmp",
+                "cur",
+                "ico",
+                "jfif",
+                "jpeg",
+                "jpg",
+                "pbm",
+                "pgm",
+                "png",
+                "ppm",
+                "xbm",
+                "xpm"
+            ]
+        },
+        "qtTranslations": {
+            "de": true,
+            "deFile": "/tmp/appimage_extracted_b57a1c32f90f8019bca740776e049e01/usr/translations/qtbase_de.qm",
+            "fr": true,
+            "frFile": "/tmp/appimage_extracted_b57a1c32f90f8019bca740776e049e01/usr/translations/qtbase_fr.qm",
+            "path": "/tmp/appimage_extracted_b57a1c32f90f8019bca740776e049e01/usr/translations",
+            "ru": true,
+            "ruFile": "/tmp/appimage_extracted_b57a1c32f90f8019bca740776e049e01/usr/translations/qtbase_ru.qm"
+        },
+        "xygribTranslations": {
+            "ar": {
+                "empty": false,
+                "loaded": true
+            },
+            "cn": {
+                "empty": false,
+                "loaded": true
+            },
+            "cz": {
+                "empty": false,
+                "loaded": true
+            },
+            "de": {
+                "empty": false,
+                "loaded": true
+            },
+            "es": {
+                "empty": false,
+                "loaded": true
+            },
+            "fi": {
+                "empty": false,
+                "loaded": true
+            },
+            "fr": {
+                "empty": false,
+                "loaded": true
+            },
+            "gr": {
+                "empty": false,
+                "loaded": true
+            },
+            "he": {
+                "empty": false,
+                "loaded": true
+            },
+            "it": {
+                "empty": false,
+                "loaded": true
+            },
+            "nl": {
+                "empty": false,
+                "loaded": true
+            },
+            "pt": {
+                "empty": false,
+                "loaded": true
+            },
+            "ru": {
+                "empty": false,
+                "loaded": true
+            }
+        }
+    },
+    "downloads": {
+        "GFS": {
+            "bytes": 3170,
+            "grib": {
+                "area": "12..15 E, 51..54 N",
+                "dates": [
+                    "2026-12-13T00:00:00+00:00",
+                    "2026-12-14T00:00:00+00:00"
+                ],
+                "fields": [
+                    "Pressure MSL (sea level)",
+                    "Temperature (2 m above ground)",
+                    "Wind (Vx) (10 m above ground)",
+                    "Wind (Vy) (10 m above ground)"
+                ],
+                "ok": true,
+                "records": 8
+            },
+            "name": "gfs_20261213_00z.grb2",
+            "ok": true,
+            "seconds": 10
+        },
+        "ICON": {
+            "bytes": 13312,
+            "grib": {
+                "area": "11.875..15.125 E, 50.875..54.125 N",
+                "dates": [
+                    "2026-12-13T00:00:00+00:00",
+                    "2026-12-14T00:00:00+00:00"
+                ],
+                "fields": [
+                    "Pressure MSL (sea level)",
+                    "Temperature (2 m above ground)",
+                    "Wind (Vx) (10 m above ground)",
+                    "Wind (Vy) (10 m above ground)"
+                ],
+                "ok": true,
+                "records": 8
+            },
+            "name": "icon_20261213_00z.grb2",
+            "ok": true,
+            "seconds": 3
+        },
+        "ICON-EU": {
+            "bytes": 43264,
+            "grib": {
+                "area": "11.9375..15.0625 E, 50.9375..54.0625 N",
+                "dates": [
+                    "2026-12-13T03:00:00+00:00",
+                    "2026-12-14T03:00:00+00:00"
+                ],
+                "fields": [
+                    "Pressure MSL (sea level)",
+                    "Temperature (2 m above ground)",
+                    "Wind (Vx) (10 m above ground)",
+                    "Wind (Vy) (10 m above ground)"
+                ],
+                "ok": true,
+                "records": 8
+            },
+            "name": "icon-eu_20261213_03z.grb2",
+            "ok": true,
+            "seconds": 3
+        }
+    },
+    "environment": {
+        "applicationDir": "/tmp/appimage_extracted_b57a1c32f90f8019bca740776e049e01/usr/bin",
+        "cpu": "arm64",
+        "devicePixelRatio": 1,
+        "kernel": "linux 7.0.0-1020-azure",
+        "os": "Ubuntu 24.04.5 LTS",
+        "qpaPlatform": "xcb",
+        "qtBuild": "6.12.1",
+        "qtRuntime": "6.12.1",
+        "style": ""
+    },
+    "grib": {
+        "area": "-15..35 E, 35..70 N",
+        "dates": [
+            "2026-12-01T00:00:00+00:00",
+            "2026-12-01T03:00:00+00:00",
+            "2026-12-01T06:00:00+00:00"
+        ],
+        "fields": [
+            "Pressure MSL (sea level)",
+            "Temperature (2 m above ground)",
+            "Dew point (2 m above ground)",
+            "Wind (Vx) (10 m above ground)",
+            "Wind (Vy) (10 m above ground)"
+        ],
+        "ok": true,
+        "openedInWindow": true,
+        "records": 15,
+        "values": {
+            "Dew point (2 m above ground)": [
+                [
+                    "274.0233",
+                    "276.6424",
+                    "281.6849"
+                ],
+                [
+                    "272.662",
+                    "275.8829",
+                    "281.3778"
+                ],
+                [
+                    "271.2057",
+                    "274.4057",
+                    "280.1025"
+                ]
+            ],
+            "Pressure MSL (sea level)": [
+                [
+                    "101048.7",
+                    "101274.6",
+                    "101255"
+                ],
+                [
+                    "100934.2",
+                    "101176.9",
+                    "101376.9"
+                ],
+                [
+                    "100918.1",
+                    "101112",
+                    "101478.3"
+                ]
+            ],
+            "Temperature (2 m above ground)": [
+                [
+                    "279.1132",
+                    "279.9896",
+                    "284.212"
+                ],
+                [
+                    "279.474",
+                    "281.2885",
+                    "285.7307"
+                ],
+                [
+                    "278.6831",
+                    "281.6283",
+                    "286.655"
+                ]
+            ],
+            "Wind (Vx) (10 m above ground)": [
+                [
+                    "-6.929012",
+                    "-7.704857",
+                    "-7.602943"
+                ],
+                [
+                    "-3.99885",
+                    "-5.595956",
+                    "-7.827971"
+                ],
+                [
+                    "-0.0006024085",
+                    "-1.98707",
+                    "-5.955919"
+                ]
+            ],
+            "Wind (Vy) (10 m above ground)": [
+                [
+                    "4.841629",
+                    "0.9974098",
+                    "-1.521559"
+                ],
+                [
+                    "2.421094",
+                    "-2.092969",
+                    "-4.220219"
+                ],
+                [
+                    "-0.6504375",
+                    "-4.6255",
+                    "-5.784875"
+                ]
+            ]
+        }
+    },
+    "meteotable": {
+        "cells": [
+            "C;Y2;X1;K\" 52°31'12\"N  013°24'00\"E\"",
+            "C;Y2;X2;K\"Berlin\"",
+            "C;Y1;X1;K\"XyGrib\"",
+            "C;Y2;X4;K\"2026-12-01\"",
+            "C;Y3;X4;K\"00:00 UTC\"",
+            "C;Y2;X5;K\"2026-12-01\"",
+            "C;Y3;X5;K\"03:00 UTC\"",
+            "C;Y2;X6;K\"2026-12-01\"",
+            "C;Y3;X6;K\"06:00 UTC\"",
+            "C;Y4;X1;K\"Wind (speed)\"",
+            "C;Y4;X2;K\"10 m above ground\"",
+            "C;Y4;X3;K\"\"",
+            "C;Y5;X1;K\"Wind (direction)\"",
+            "C;Y5;X2;K\"10 m above ground\"",
+            "C;Y5;X3;K\"°\"",
+            "C;Y4;X4;K\"16.4 \"",
+            "C;Y5;X4;K\"125\"",
+            "C;Y4;X5;K\"9.1 \"",
+            "C;Y5;X5;K\"122\"",
+            "C;Y4;X6;K\"1.3 \"",
+            "C;Y5;X6;K\"1\"",
+            "C;Y6;X1;K\"Cloud cover\"",
+            "C;Y6;X2;K\"atmosphere\"",
+            "C;Y6;X3;K\"%\"",
+            "C;Y7;X1;K\"Total precipitation\"",
+            "C;Y7;X2;K\"surface\"",
+            "C;Y7;X3;K\"mm/h\"",
+            "C;Y8;X1;K\"Temperature\"",
+            "C;Y8;X2;K\"2 m above ground\"",
+            "C;Y8;X3;K\"\"",
+            "C;Y8;X4;K\"6.0\"",
+            "C;Y8;X5;K\"6.3\"",
+            "C;Y8;X6;K\"5.5\"",
+            "C;Y9;X1;K\"Gap temperature-dew point\"",
+            "C;Y9;X2;K\"2 m above ground\"",
+            "C;Y9;X3;K\"\"",
+            "C;Y9;X4;K\"5.1\"",
+            "C;Y9;X5;K\"6.8\"",
+            "C;Y9;X6;K\"7.5\"",
+            "C;Y10;X1;K\"Geopotential height\"",
+            "C;Y10;X2;K\"isotherm 0°C\"",
+            "C;Y10;X3;K\"m\"",
+            "C;Y11;X1;K\"Pressure MSL\"",
+            "C;Y11;X2;K\"sea level\"",
+            "C;Y11;X3;K\"hPa\"",
+            "C;Y11;X4;K\"1010.5\"",
+            "C;Y11;X5;K\"1009.3\"",
+            "C;Y11;X6;K\"1009.2\""
+        ],
+        "ok": true,
+        "screenshot": true,
+        "written": true
+    },
+    "render": {
+        "full": true,
+        "noText": true,
+        "ok": true
+    },
+    "tls": {
+        "activeBackend": "openssl",
+        "availableBackends": [
+            "openssl",
+            "cert-only",
+            "openssl",
+            "cert-only"
+        ],
+        "libraryFile": "/usr/lib/aarch64-linux-gnu/libssl.so.3",
+        "libraryVersion": "OpenSSL 3.0.13 30 Jan 2024",
+        "supportsSsl": true
+    }
+}
