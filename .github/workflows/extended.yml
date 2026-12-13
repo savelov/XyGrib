@@ -69,7 +69,7 @@ jobs:
                   git weston xvfb fonts-dejavu-core libgl1 libegl1 libopengl0 libfontconfig1 \
                   ca-certificates libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
                   libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libx11-xcb1 \
-                  libsm6 libice6 libglib2.0-0t64 libcom-err2 procps >/dev/null ;;
+                  libsm6 libice6 libglib2.0-0t64 libcom-err2 libgpg-error0 procps >/dev/null ;;
           esac
           . /etc/os-release; echo "== $PRETTY_NAME"; openssl version 2>/dev/null || true
       - uses: actions/checkout@v4
@@ -102,7 +102,9 @@ jobs:
         with:
           name: XyGrib-linux-x86_64
           path: dist
-      - run: chmod +x dist/*.AppImage
+      - run: |
+          chmod +x dist/*.AppImage
+          sudo apt-get update -qq
 
       # Modal dialogs on Wayland (src/util/WaylandDialogs.h) under a plain
       # Weston: a transient child of the main window, but not modal for the
