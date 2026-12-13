@@ -170,6 +170,17 @@ void SelfTest::checkTls ()
         backends.append(b);
     tls["availableBackends"] = backends;
     tls["libraryVersion"] = QSslSocket::sslLibraryVersionString();
+    // Which libssl file is loaded (Linux): the package's own or the system's
+    QFile maps("/proc/self/maps");
+    if (maps.open(QIODevice::ReadOnly)) {
+        for (const QByteArray &line : maps.readAll().split('\n')) {
+            const int i = line.indexOf('/');
+            if (i >= 0 && line.contains("/libssl.so")) {
+                tls["libraryFile"] = QString::fromLocal8Bit(line.mid(i));
+                break;
+            }
+        }
+    }
     report["tls"] = tls;
 }
 

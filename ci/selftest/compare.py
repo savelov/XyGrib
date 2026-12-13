@@ -129,9 +129,13 @@ def main():
     row("Image formats (save map)", formats, must="ok")
 
     # TLS
-    row("TLS available", lambda r, d: (
-        f"{get(r, 'tls.activeBackend', '?')} {get(r, 'tls.libraryVersion', '')}".strip(),
-        bool(get(r, "tls.supportsSsl"))), must="ok")
+    def tls(r, d):
+        text = f"{get(r, 'tls.activeBackend', '?')} {get(r, 'tls.libraryVersion', '')}".strip()
+        f = get(r, "tls.libraryFile")
+        if f:   # Linux: where the loaded libssl comes from
+            text += " (bundled)" if ("appimage" in f.lower() or "/.mount_" in f) else f" (system {f})"
+        return (text, bool(get(r, "tls.supportsSsl")))
+    row("TLS available", tls, must="ok")
 
     # GRIB decoding: identical values everywhere
     row("Test GRIB opened", lambda r, d: (

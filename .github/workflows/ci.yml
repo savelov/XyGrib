@@ -26,23 +26,36 @@ jobs:
   fedora:
     uses: ./.github/workflows/fedora.yml
 
-  # The AppImage on Fedora: it uses the host's OpenSSL, so there it should
-  # report Fedora's (newer) OpenSSL instead of the build runner's.
-  appimage-on-fedora:
+  # The AppImage on other distributions than the build runner's: Fedora
+  # (OpenSSL 4 only, Wayland-first GNOME) and Ubuntu 26.04 (newer OpenSSL 3),
+  # each with only the desktop libraries an AppImage expects from the host.
+  appimage-on-distros:
     needs: linux
     runs-on: ubuntu-24.04
-    container: fedora:latest
+    container: ${{ matrix.image }}
     strategy:
       fail-fast: false
       matrix:
+        image: ['fedora:latest', 'ubuntu:26.04']
         mode: [wayland, x11]
     steps:
       - name: Desktop libraries an AppImage expects from the host
         run: |
-          dnf -y -q install git weston xorg-x11-server-Xvfb dejavu-sans-fonts mesa-dri-drivers \
-              mesa-libGL mesa-libEGL libglvnd-opengl fontconfig openssl-libs ca-certificates \
-              libxkbcommon libxkbcommon-x11 xcb-util-cursor xcb-util-wm xcb-util-image \
-              xcb-util-keysyms xcb-util-renderutil libX11-xcb libSM libICE procps-ng >/dev/null
+          case "${{ matrix.image }}" in
+            fedora*)
+              dnf -y -q install git weston xorg-x11-server-Xvfb dejavu-sans-fonts mesa-dri-drivers \
+                  mesa-libGL mesa-libEGL libglvnd-opengl fontconfig ca-certificates \
+                  libxkbcommon libxkbcommon-x11 xcb-util-cursor xcb-util-wm xcb-util-image \
+                  xcb-util-keysyms xcb-util-renderutil libX11-xcb libSM libICE procps-ng >/dev/null ;;
+            ubuntu*)
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+                  git weston xvfb fonts-dejavu-core libgl1 libegl1 libopengl0 libfontconfig1 \
+                  ca-certificates libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+                  libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libx11-xcb1 \
+                  libsm6 libice6 libglib2.0-0t64 libcom-err2 procps >/dev/null ;;
+          esac
+          . /etc/os-release; echo "== $PRETTY_NAME"; openssl version 2>/dev/null || true
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
@@ -52,19 +65,19 @@ jobs:
         timeout-minutes: 25
         run: |
           chmod +x appimage/*.AppImage
-          suffix=${{ matrix.mode == 'x11' && '-x11' || '' }}
-          ci/selftest/run-linux.sh "$(realpath appimage/*.AppImage)" \
-              "$RUNNER_TEMP/selftest-appimage-on-fedora$suffix" ${{ matrix.mode }}
-          echo "SUFFIX=$suffix" >> "$GITHUB_ENV"
+          distro=$(echo "${{ matrix.image }}" | sed 's/:latest//; s/[:.]//g')
+          name=selftest-appimage-on-$distro${{ matrix.mode == 'x11' && '-x11' || '' }}
+          echo "NAME=$name" >> "$GITHUB_ENV"
+          ci/selftest/run-linux.sh "$(realpath appimage/*.AppImage)" "$RUNNER_TEMP/$name" ${{ matrix.mode }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: selftest-appimage-on-fedora${{ env.SUFFIX }}
-          path: ${{ runner.temp }}/selftest-appimage-on-fedora${{ env.SUFFIX }}
+          name: ${{ env.NAME }}
+          path: ${{ runner.temp }}/${{ env.NAME }}
           if-no-files-found: warn
 
   compare:
-    needs: [linux, windows, macos, fedora, appimage-on-fedora]
+    needs: [linux, windows, macos, fedora, appimage-on-distros]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     permissions:

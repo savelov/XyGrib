@@ -238,26 +238,20 @@ jobs:
       # leaves to the host by design (libcom_err, glib).
       - name: HTTPS check on other distributions
         run: |
-          # fedora:latest tracks the newest Fedora. From 45 it ships OpenSSL 4
-          # (libssl.so.4); the AppImage's Qt needs OpenSSL 3, which Fedora still
-          # provides as the deprecated openssl3-libs. If a future Fedora drops
-          # that package, this check fails and we find out here.
+          # The AppImage carries its own OpenSSL 3 pair, so this must work on
+          # OpenSSL 3 systems (Ubuntu 26.04, Debian 13) and on OpenSSL 4 only
+          # ones (Fedora 45 and later) alike, with nothing extra installed.
           for img in ubuntu:26.04 debian:13 fedora:latest; do
             echo "::group::$img"
             case $img in
-              fedora*) setup="dnf -y -q install openssl3-libs ca-certificates libstdc++ libcom_err glib2 >/dev/null && ldconfig" ;;
-              *)       setup="apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssl libssl3 ca-certificates libcom-err2 libglib2.0-0t64 >/dev/null && ldconfig" ;;
+              fedora*) setup="dnf -y -q install ca-certificates libstdc++ libcom_err glib2 >/dev/null" ;;
+              *)       setup="apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates libcom-err2 libglib2.0-0t64 >/dev/null" ;;
             esac
-            # Locate the host OpenSSL so the binary built on the CI image can find it
-            # even if the container's default library path differs (lib vs lib64, multiarch, ...).
             docker run --rm -v "$PWD:/w" "$img" bash -c \
-              "$setup && cryptodir=\$(find /usr /lib -name 'libcrypto.so.3' -printf '%h\n' 2>/dev/null | head -1) && \
-               [ -n "\$cryptodir" ] || { echo 'libcrypto.so.3 not found after install'; exit 1; } && \
-               export LD_LIBRARY_PATH="/w/AppDir/usr/lib:\$cryptodir" QT_PLUGIN_PATH=/w/AppDir/usr/plugins && \
+              "$setup && export LD_LIBRARY_PATH=/w/AppDir/usr/lib QT_PLUGIN_PATH=/w/AppDir/usr/plugins && \
                { ldd /w/ssltest-build/ssltest | grep 'not found' || true; } && /w/ssltest-build/ssltest"
             echo "::endgroup::"
           done
-
       # Same functional checks on every platform; ci.yml compares the reports.
       # Under Wayland and under X11 (Xvfb), as the AppImage runs on both.
       - name: Self-test (Wayland and X11)

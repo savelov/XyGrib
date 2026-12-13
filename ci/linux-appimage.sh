@@ -31,7 +31,7 @@ for t in linuxdeploy linuxdeploy-plugin-qt; do
     fi
 done
 # appimagetool (the maintained AppImage/appimagetool, not the retired
-# AppImageKit) re-packs the AppDir after OpenSSL is stripped from it
+# AppImageKit) packs the AppDir
 f="$TOOLS/appimagetool-$ARCH.AppImage"
 if [ ! -x "$f" ]; then
     curl -fsSL -o "$f" \
@@ -141,14 +141,23 @@ export LDAI_OUTPUT="$OUT/XyGrib-$VERSION-linux-$ARCH.AppImage"
 export PATH="$TOOLS:$PATH"
 ln -sf "$TOOLS/linuxdeploy-plugin-qt-$ARCH.AppImage" "$TOOLS/linuxdeploy-plugin-qt"
 
-# OpenSSL stays the host's: Qt loads libssl.so.3 at run time with dlopen,
-# so it is never bundled, but libcrypto.so.3 would be (libssh and libsasl2
-# need it). A bundled libcrypto 3.0 next to a newer host libssl 3.x (e.g.
-# Ubuntu 26.04, OpenSSL 3.5) fails to load ("version OPENSSL_3.x not found")
-# and every download ends in "TLS initialization failed". OpenSSL 3 is
-# ABI-stable and every distribution with a new enough glibc has it.
-# Deploy into AppDir only (no AppImage yet). --exclude-library is best-effort;
-# the Qt plugin / libssh still often pull libcrypto.so.3 in.
+# OpenSSL travels inside, as a matched pair: libssl.so.3 AND libcrypto.so.3
+# from the build host, as the Windows and macOS packages carry theirs.
+#  - Leaving it to the host fails on OpenSSL 4 systems (Fedora 45 has only
+#    libssl.so.4/libcrypto.so.4): the AppImage would not even start, since
+#    the bundled libssh and libsasl2 link libcrypto.so.3, and Qt's TLS
+#    backend loads libssl.so.3.
+#  - Bundling only libcrypto (what linuxdeploy does by itself: Qt dlopens
+#    libssl, so it is not seen as a dependency) mixes it with the host's
+#    libssl; a newer host libssl 3.x next to a bundled libcrypto 3.0 fails
+#    ("TLS initialization failed" on Ubuntu 26.04).
+# Qt (RUNPATH $ORIGIN) and its TLS plugin find the bundled pair first.
+# Certificates still come from the host: Qt reads the system CA store.
+SSL3=$(ldconfig -p | awk '$1 == "libssl.so.3" { print $NF; exit }')
+CRYPTO3=$(ldconfig -p | awk '$1 == "libcrypto.so.3" { print $NF; exit }')
+[ -f "$SSL3" ] && [ -f "$CRYPTO3" ] || { echo "OpenSSL 3 not found on the build host"; exit 1; }
+echo "== bundling OpenSSL: $SSL3 $CRYPTO3"
+
 # Build the linuxdeploy command. Only pass --deploy-deps-only for dirs we staged.
 deploy_args=()
 if [ -d "$APPDIR/usr/plugins/wayland-graphics-integration-client" ] && \
@@ -161,17 +170,14 @@ fi
 "$TOOLS/linuxdeploy-$ARCH.AppImage" --appdir "$APPDIR" \
     --desktop-file "$APPDIR/usr/share/applications/org.opengribs.XyGrib.desktop" \
     --icon-file "$APPDIR/usr/share/icons/hicolor/256x256/apps/xygrib.png" \
-    --exclude-library 'libssl.so*' --exclude-library 'libcrypto.so*' \
+    --library "$SSL3" --library "$CRYPTO3" \
     "${deploy_args[@]}" \
     --plugin qt
 
-# OpenSSL must stay the host's. A bundled libcrypto.so.3 (from the build host)
-# next to a newer host libssl.so.3 fails to load ("version OPENSSL_3.x not found")
-# and every download ends in "TLS initialization failed".
-rm -f "$APPDIR"/usr/lib/libssl.so* "$APPDIR"/usr/lib/libcrypto.so* || true
-if ls "$APPDIR"/usr/lib 2>/dev/null | grep -E '^lib(ssl|crypto)\.so'; then
-    echo "OpenSSL must not be bundled (see above)"; exit 1
-fi
+# Both halves of OpenSSL, or neither: never one of them next to the host's
+for lib in libssl.so.3 libcrypto.so.3; do
+    [ -f "$APPDIR/usr/lib/$lib" ] || { echo "OpenSSL pair incomplete: no $lib in the AppImage"; exit 1; }
+done
 
 # Now pack the cleaned AppDir into the final AppImage
 export ARCH

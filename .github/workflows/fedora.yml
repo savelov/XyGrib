@@ -53,6 +53,10 @@ jobs:
     steps:
       - name: Tools
         run: |
+          # container images install English files only; a desktop has all
+          # languages (Qt's dialog translations are language files)
+          rm -f /etc/rpm/macros.image-language-conf
+          sed -i '/^tsflags=nodocs/d' /etc/dnf/dnf.conf 2>/dev/null || true
           dnf -y -q install git weston xorg-x11-server-Xvfb dejavu-sans-fonts \
               mesa-dri-drivers procps-ng >/dev/null
       - uses: actions/checkout@v4
