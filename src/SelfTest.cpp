@@ -39,6 +39,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QTimer>
 #include <QTimeZone>
 #include <QTranslator>
+#include <QCheckBox>
+#include <QFileDialog>
+#include <QKeyEvent>
+#include <QLineEdit>
+#include <QMenu>
+#include <QMenuBar>
+#include <QMouseEvent>
+#include <QPushButton>
+#include <QWindow>
 
 #include "MainWindow.h"
 #include "Terrain.h"
@@ -49,6 +58,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "FileLoaderGRIB.h"
 #include "SylkFile.h"
 #include "Util.h"
+#include "DialogBoxBase.h"
+#include "WaylandDialogs.h"
 
 // Points where the GRIB values are compared (lon, lat): Berlin, Paris, Madrid
 static const double kPoints[][2] = { {13.40, 52.52}, {2.35, 48.86}, {-3.70, 40.42} };
@@ -65,6 +76,48 @@ static QJsonArray toArray (const QList<QByteArray> &list)
     for (const QByteArray &b : list)
         a.append(QString::fromLatin1(b));
     return a;
+}
+
+//---------------------------------------------------------------------
+// Test modes from the command line
+static QString gSelfTestDir, gSelfTestGrib;
+static bool gCheckWaylandDialog = false, gCheckMenuKeys = false;
+
+bool SelfTest::parseOption (const QString &arg)
+{
+    if (arg.startsWith("-selftest:"))
+        gSelfTestDir = arg.mid(QString("-selftest:").size());
+    else if (arg.startsWith("-selftest-grib:"))
+        gSelfTestGrib = arg.mid(QString("-selftest-grib:").size());
+    else if (arg == "-check-wayland-dialog")
+        gCheckWaylandDialog = true;
+    else if (arg == "-check-menu-keys")
+        gCheckMenuKeys = true;
+    else
+        return false;
+    return true;
+}
+
+bool SelfTest::active ()
+{
+    return !gSelfTestDir.isEmpty() || gCheckWaylandDialog || gCheckMenuKeys;
+}
+
+static void startMenuKeyCheck (MainWindow *win);
+static void startWaylandDialogCheck (MainWindow *win);
+
+void SelfTest::start (MainWindow *win)
+{
+    if (!gSelfTestDir.isEmpty()) {
+        QTimer::singleShot(1000, win, [win]() {
+            SelfTest test(win, gSelfTestDir, gSelfTestGrib);
+            QApplication::exit(test.run());
+        });
+    }
+    if (gCheckMenuKeys)
+        startMenuKeyCheck(win);
+    if (gCheckWaylandDialog)
+        startWaylandDialogCheck(win);
 }
 
 //---------------------------------------------------------------------
@@ -380,4 +433,170 @@ void SelfTest::checkDownloads ()
         dl[m.model] = r;
     }
     report["downloads"] = dl;
+}
+
+//---------------------------------------------------------------------
+// -check-menu-keys
+static void startMenuKeyCheck (MainWindow *win)
+{
+    // Log which menus open while the compositor sends Down Right Right
+    // Left: the first Down (a real key press, so a valid serial for the
+    // popup grab) opens the first menu, as a click on it would.
+    struct MenuKeyCheck : QObject {
+        QMenuBar *bar = nullptr;
+        bool opened = false;
+        bool eventFilter(QObject *o, QEvent *e) override {
+            if (!opened && bar && e->type() == QEvent::KeyPress && o->isWidgetType()
+                    && static_cast<QKeyEvent *>(e)->key() == Qt::Key_Down) {
+                opened = true;
+                bar->setActiveAction(bar->actions().value(0));
+                return true;
+            }
+            return false;
+        }
+    };
+    static MenuKeyCheck menuKeyCheck;
+    QTimer::singleShot(1000, win, [win]() {
+        QMenuBar *bar = win->findChild<QMenuBar *>();
+        menuKeyCheck.bar = bar;
+        for (QMenu *m : win->findChildren<QMenu *>()) {
+            if (!bar->actions().contains(m->menuAction()))
+                continue;
+            QObject::connect(m, &QMenu::aboutToShow, m, [m]() {
+                fprintf(stderr, "menu-check: shown \"%s\"\n", qPrintable(m->title()));
+                fflush(stderr);
+            });
+            QObject::connect(m, &QMenu::aboutToHide, m, [m]() {
+                fprintf(stderr, "menu-check: hidden \"%s\"\n", qPrintable(m->title()));
+                fflush(stderr);
+            });
+        }
+        qApp->installEventFilter(&menuKeyCheck);
+    });
+    QTimer::singleShot(14000, win, []() { QApplication::quit(); });
+}
+
+//---------------------------------------------------------------------
+// -check-wayland-dialog
+static void startWaylandDialogCheck (MainWindow *win)
+{
+    QTimer::singleShot(500, win, [win]() {
+        DialogBoxBase dlg(win);
+        dlg.setWindowTitle("wayland-check");
+        dlg.resize(320, 200);
+        QPushButton *button = new QPushButton("click me", &dlg);
+        button->setGeometry(40, 40, 200, 60);
+        QCheckBox *check = new QCheckBox("check me", &dlg);
+        check->setGeometry(40, 120, 200, 30);
+        QTimer::singleShot(1000, &dlg, [&dlg, win, button, check]() {
+            QWindow *w = dlg.windowHandle();
+            WaylandDialogs *wd = WaylandDialogs::instance();
+            const bool transient = w && w->transientParent() == win->windowHandle();
+            const bool nonModal = w && w->modality() == Qt::NonModal;
+            const bool blocking = wd && wd->modalDialog() == &dlg
+                                  && wd->blocks(win) && !wd->blocks(&dlg);
+            // A click delivered the way the compositor's is, through the
+            // platform windows: it must reach the dialog's button, and
+            // must not reach the main window behind it.
+            auto click = [](QWindow *target, QPointF pos) {
+                QMouseEvent press(QEvent::MouseButtonPress, pos, target->mapToGlobal(pos),
+                                  Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                QMouseEvent release(QEvent::MouseButtonRelease, pos, target->mapToGlobal(pos),
+                                    Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(target, &press);
+                QCoreApplication::sendEvent(target, &release);
+            };
+            int dialogClicks = 0, mainPresses = 0;
+            QObject::connect(button, &QPushButton::clicked, [&dialogClicks]() { dialogClicks++; });
+            struct PressCounter : QObject {
+                int *n;
+                explicit PressCounter(int *c) : n(c) {}
+                bool eventFilter(QObject *, QEvent *e) override {
+                    if (e->type() == QEvent::MouseButtonPress) (*n)++;
+                    return false;
+                }
+            } counter(&mainPresses);
+            QWidget *behind = win->childAt(win->width() / 2, win->height() / 2);
+            if (!behind) behind = win;
+            behind->installEventFilter(&counter);
+            if (w) {
+                click(w, QPointF(button->geometry().center()));
+                // the indicator, at the left of the checkbox
+                click(w, QPointF(check->geometry().left() + 8, check->geometry().center().y()));
+            }
+            if (win->windowHandle())
+                click(win->windowHandle(), QPointF(behind->mapTo(win, behind->rect().center())));
+            behind->removeEventFilter(&counter);
+            const bool checkmark = QFile::exists(":/img/checkmark.png");
+            const bool input = dialogClicks == 1 && mainPresses == 0 && check->isChecked();
+            fprintf(stderr, "wayland-dialog-check: transient=%d compositor-modal=%d input-blocked=%d "
+                            "dialog-click=%d checkbox-checked=%d checkmark-image=%d main-window-presses=%d: %s\n",
+                    transient, !nonModal, blocking, dialogClicks, check->isChecked(), checkmark, mainPresses,
+                    transient && nonModal && blocking && input && checkmark ? "OK" : "FAIL");
+            fflush(stderr);
+        });
+        // The save dialog as DialogLoadGRIB opens it, from inside its own
+        // modal dialog: parentless, a suggested name, files that make the
+        // completion popup appear while typing. Type a new name and Enter.
+        QTimer::singleShot(2500, &dlg, [&dlg]() {
+            const QString dir = QDir::tempPath() + "/xygrib-check-save";
+            QDir().mkpath(dir);
+            for (const char *f : {"typed_1.grb2", "typed_2.grb2", "typed_3.grb2"}) {
+                QFile file(dir + "/" + f);
+                file.open(QIODevice::WriteOnly);
+            }
+            QString prefilled = "?", typedText = "?";
+            int popups = 0;
+            QTimer::singleShot(1500, &dlg, [&prefilled, &typedText, &popups]() {
+                QFileDialog *fd = nullptr;
+                for (QWidget *w : QApplication::topLevelWidgets())
+                    if (auto *f = qobject_cast<QFileDialog *>(w); f && f->isVisible())
+                        fd = f;
+                QLineEdit *edit = fd ? fd->findChild<QLineEdit *>("fileNameEdit") : nullptr;
+                if (!fd || !edit || !fd->windowHandle()) {
+                    fprintf(stderr, "wayland-save-check: no file dialog\n");
+                    if (fd) fd->reject();
+                    return;
+                }
+                prefilled = edit->text();
+                edit->setFocus();
+                edit->selectAll();
+                QWindow *w = fd->windowHandle();
+                auto key = [w](int k, const QString &text) {
+                    QKeyEvent press(QEvent::KeyPress, k, Qt::NoModifier, text);
+                    QKeyEvent release(QEvent::KeyRelease, k, Qt::NoModifier, text);
+                    QCoreApplication::sendEvent(w, &press);
+                    QCoreApplication::sendEvent(w, &release);
+                    QCoreApplication::processEvents();
+                };
+                for (QChar c : QString("typed_new.grb2")) {
+                    key(c.isLetter() ? Qt::Key_A + (c.toLower().unicode() - 'a')
+                                     : c.unicode(), QString(c));
+                    for (QWidget *t : QApplication::topLevelWidgets())
+                        if (t->isVisible() && t->windowType() == Qt::Popup)
+                            popups++;
+                }
+                typedText = edit->text();
+                // Enter closes the completion popup if one is open, then saves
+                key(Qt::Key_Return, "\r");
+                if (fd->isVisible())
+                    key(Qt::Key_Return, "\r");
+            });
+            const QString result = QFileDialog::getSaveFileName(
+                    nullptr, "Save GRIB file", dir + "/suggested.grb2", QString(),
+                    nullptr, QFileDialog::DontUseNativeDialog);
+            const bool ok = prefilled == "suggested.grb2" && typedText == "typed_new.grb2"
+                            && result.endsWith("/typed_new.grb2");
+            fprintf(stderr, "wayland-save-check: prefilled=\"%s\" typed=\"%s\" popups-seen=%d "
+                            "result=\"%s\": %s\n", qPrintable(prefilled), qPrintable(typedText),
+                    popups, qPrintable(result), ok ? "OK" : "FAIL");
+            fflush(stderr);
+            dlg.accept();
+        });
+        QTimer::singleShot(30000, &dlg, &QDialog::accept);
+        dlg.exec();
+        fprintf(stderr, "wayland-dialog-check: dialog closed, input-blocked=%d\n",
+                WaylandDialogs::instance() && WaylandDialogs::instance()->blocks(win));
+        QApplication::quit();
+    });
 }

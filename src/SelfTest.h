@@ -41,6 +41,14 @@ class MainWindow;
 class SelfTest
 {
     public:
+        // Command line: -selftest:<dir>, -selftest-grib:<file>,
+        // -check-wayland-dialog, -check-menu-keys. True if arg was one.
+        static bool parseOption (const QString &arg);
+        // Starts the requested test mode once the main window is up
+        static void start (MainWindow *win);
+        // A test mode is running (no update check, no file opened at start)
+        static bool active ();
+
         SelfTest (MainWindow *win, const QString &outDir, const QString &gribFile);
         // Runs everything (nested event loops for the downloads) and
         // returns the process exit code: 0 when the report was written.

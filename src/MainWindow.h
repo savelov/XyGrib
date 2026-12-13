@@ -159,7 +159,6 @@ public slots:
     friend class SelfTest;   // -selftest reaches the map and projection
 
     protected:
-        void keyPressEvent(QKeyEvent *event) override;
 
     private:
         std::shared_ptr<GshhsReader> gshhsReader;

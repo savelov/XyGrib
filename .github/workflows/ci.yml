@@ -100,9 +100,12 @@ jobs:
 
       # The images, also as a branch of the repository (one commit, replaced
       # every run): artifacts can only be downloaded as zip files, this can
-      # be looked at on GitHub directly.
+      # be looked at on GitHub directly. Off unless the repository variable
+      # PUBLISH_SELFTEST_RESULTS is "true" (Settings > Secrets and variables >
+      # Actions > Variables); the comparison itself always runs.
       - name: Publish the images to the selftest-results branch
-        if: ${{ always() && github.event_name == 'push' }}
+        # opt-in: set the repository variable PUBLISH_SELFTEST_RESULTS=true
+        if: ${{ always() && github.event_name == 'push' && vars.PUBLISH_SELFTEST_RESULTS == 'true' }}
         env:
           BRANCH: selftest-results/${{ github.ref_name }}
         run: |

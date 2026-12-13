@@ -576,13 +576,6 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
                 if (boardPanel) boardPanel->update();
                 if (centralWidget()) centralWidget()->update();
             });
-            // On Wayland the menu popup often does not take keyboard focus,
-            // so arrow keys still go to the main window. Give the menu focus
-            // when it opens, and again just after it is mapped.
-            connect(m, &QMenu::aboutToShow, m, [m]() {
-                m->setFocus(Qt::PopupFocusReason);
-                QTimer::singleShot(0, m, [m]() { m->setFocus(Qt::PopupFocusReason); });
-            });
         }
     }
 	
@@ -1663,28 +1656,6 @@ void MainWindow::slotHelp_AProposQT() {
 
 //-------------------------------------------------
 
-//-------------------------------------------------
-// On Wayland a menu popup does not take keyboard focus, so left/right
-// never reach it and you cannot move between menus. Forward the arrow
-// keys to the active popup while one is open.
-void MainWindow::keyPressEvent(QKeyEvent *event)
-{
-    if (QGuiApplication::platformName().contains("wayland")) {
-        const auto key = event->key();
-        if (key == Qt::Key_Left || key == Qt::Key_Right
-            || key == Qt::Key_Up || key == Qt::Key_Down) {
-            const auto popups = findChildren<QMenu*>();
-            for (QMenu *m : popups) {
-                if (m->isVisible()) {
-                    QApplication::sendEvent(m, event);
-                    if (event->isAccepted())
-                        return;
-                }
-            }
-        }
-    }
-    QMainWindow::keyPressEvent(event);
-}
 void MainWindow::slotFile_Quit() {
     // Drop an in-flight version check so its reply cannot deliver into a
     // half-destroyed MainWindow during shutdown.
