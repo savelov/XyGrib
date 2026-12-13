@@ -45,6 +45,9 @@ other models.
 
 %install
 %cmake_install
+# the old wind-barb pixmap from the CMake install rule: the sun icon below
+# replaces it
+rm -f %{buildroot}%{_datadir}/pixmaps/xygrib.png
 # drop the translation sources; the compiled .qm files are what is loaded
 find %{buildroot}%{_datadir}/openGribs -name '*.ts' -delete
 # desktop entry and the sun icon (as on Windows and macOS); the app id of
