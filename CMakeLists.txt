@@ -1,4 +1,4 @@
-cmake_minimum_required (VERSION 3.1.0)
+cmake_minimum_required (VERSION 3.16)   # Qt 6 needs 3.16; CMake 4 rejects < 3.5
 project (XyGrib)
 set(VERSION_MAJOR 1)
 set(VERSION_MINOR 3)
