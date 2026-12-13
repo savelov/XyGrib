@@ -1,0 +1,140 @@
+name: macos
+
+# XyGrib.app in a .dmg for Apple silicon Macs, built with Homebrew's Qt 6.
+# Homebrew bottles target the runner's macOS, so the app needs macOS 26
+# (Tahoe) or later. Intel Macs: Homebrew has qt@6
+# bottles only for macOS 14 on Intel, and GitHub has no Intel macOS 14 runner.
+#
+# Homebrew Qt 6 is the current version: after that
+# this job needs Qt 5 from elsewhere, or XyGrib ported to Qt 6.
+
+on:
+  # pushes and pull requests go through ci.yml (all platforms, then a
+  # comparison of their self-tests), tags through release.yml
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: macos-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: macos-26
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the build dependencies
+        run: |
+          brew update -q
+          brew install qt@6 qtsvg proj libnova openjpeg libpng libaec ninja
+
+      - name: Build
+        run: |
+          BREW=$(brew --prefix)
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGEN_TRANSLATIONS=OFF \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix qt@6);$BREW" \
+            -DLIBNOVA_LIBRARY="$(brew --prefix libnova)/lib/libnova.dylib" \
+            -DLIBNOVA_INCLUDE_DIR="$(brew --prefix libnova)/include" \
+            -DOPENJPEG_LIBRARIES="$(brew --prefix openjpeg)/lib/libopenjp2.dylib" \
+            -DOPENJPEG_INCLUDE_DIR="$(ls -d "$(brew --prefix openjpeg)"/include/openjpeg-*)"
+          cmake --build build
+
+      - name: Bundle into a .dmg
+        run: ci/macos-bundle.sh build dist
+
+      # Does it start, and does it find its maps inside the bundle?
+      - name: Smoke test
+        run: |
+          set -e
+          export HOME=$(mktemp -d)
+          # macOS finds the home folder from the account, not from $HOME;
+          # this is the variable it honours (settings: ~/Library/Preferences)
+          export CFFIXED_USER_HOME=$HOME
+          app=$(cd dist && pwd)/XyGrib.app
+          cd "$(mktemp -d)"     # not the checkout, which has a data/ of its own
+          export QT_DEBUG_PLUGINS=1      # says why a plugin does not load
+          "$app/Contents/MacOS/XyGrib" -Ini:appLanguage=en > run.log 2>&1 &
+          pid=$!
+          sleep 25
+          if ! kill -0 $pid 2>/dev/null; then
+            set +e; wait $pid; rc=$?; set -e
+            tail -60 run.log
+            echo "XyGrib exited early with code $rc"; exit 1
+          fi
+          kill $pid || true
+          grep -v "QFactoryLoader\|Got keys\|checking directory\|looking at" run.log | tail -20 || true
+          grep -rh "appDataDir=" "$HOME" | grep -q "XyGrib.app/Contents/Resources" \
+            || { echo "data directory not found inside the bundle"; grep -rh appDataDir "$HOME" /Users/runner/Library/Preferences 2>/dev/null || true; find "$HOME" -name '*.ini'; exit 1; }
+          echo "OK: started and found its data"
+
+      # HTTPS from the bundled Qt (XyGrib downloads GRIBs over https): what
+      # QtNetwork uses for TLS, then a real request with the app's frameworks.
+      - name: HTTPS check
+        run: |
+          set -e
+          NET=dist/XyGrib.app/Contents/Frameworks/QtNetwork.framework/Versions/A/QtNetwork
+          echo "QtNetwork links:"; otool -L "$NET" | sed 1d
+          echo "OpenSSL names inside:"; strings "$NET" | grep -iE 'libssl|libcrypto|SecureTransport' | sort -u | head || true
+          cmake -S ci/ssltest -B ssltest-build -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix qt@6)"
+          cmake --build ssltest-build
+          # Run it from inside a copy of the app, linked to the bundled Qt,
+          # so that @executable_path/../Frameworks resolves as for XyGrib
+          CHECK=$RUNNER_TEMP/check.app
+          rm -rf "$CHECK"; cp -R dist/XyGrib.app "$CHECK"
+          cp ssltest-build/ssltest "$CHECK/Contents/MacOS/"
+          for q in $(otool -L ssltest-build/ssltest | awk '/Qt[A-Za-z]*\.framework/ {print $1}'); do
+            fw=${q#*/lib/}; fw=${fw#@rpath/}
+            install_name_tool -change "$q" "@executable_path/../Frameworks/$fw" "$CHECK/Contents/MacOS/ssltest"
+          done
+          codesign --force --sign - "$CHECK/Contents/MacOS/ssltest"
+          otool -L "$CHECK/Contents/MacOS/ssltest" | sed 1d
+          set +e
+          DYLD_PRINT_LIBRARIES=1 "$CHECK/Contents/MacOS/ssltest" 2> dyld.log
+          rc=$?
+          set -e
+          grep -vE "^dyld\[[0-9]+\]: <" dyld.log | tail -20 || true
+          grep -E "QtNetwork" dyld.log || true
+          [ $rc -eq 0 ] || { echo "HTTPS check failed (exit code $rc)"; exit 1; }
+          grep -q "check.app/Contents/Frameworks/QtNetwork" dyld.log \
+            || { echo "the check did not use the bundled Qt"; exit 1; }
+
+      # Same functional checks on every platform; ci.yml compares the reports
+      - name: Self-test
+        timeout-minutes: 20
+        run: |
+          out=$RUNNER_TEMP/selftest-macos-arm64
+          app=$(cd dist && pwd)/XyGrib.app; grib=$PWD/ci/gnome-startup/test.grib2
+          export HOME=$(mktemp -d)
+          export CFFIXED_USER_HOME=$HOME
+          cd "$(mktemp -d)"
+          set +e
+          "$app/Contents/MacOS/XyGrib" -Ini:appLanguage=en "-selftest:$out" "-selftest-grib:$grib" > selftest.log 2>&1 &
+          pid=$!
+          for i in $(seq 1000); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          kill $pid 2>/dev/null
+          wait $pid; echo "exit code $?"
+          set -e
+          grep "^selftest:" selftest.log || tail -40 selftest.log
+          cp selftest.log "$out/" || true
+          test -f "$out/report.json"
+          echo "SELFTEST_DIR=$out" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-macos-arm64
+          path: ${{ env.SELFTEST_DIR }}
+          if-no-files-found: warn
+
+      # One file: GitHub's artifact zip would break the symlinks and the
+      # signature of a bare .app.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XyGrib-macos-arm64
+          path: dist/*.dmg
+          if-no-files-found: error
+          retention-days: 7
