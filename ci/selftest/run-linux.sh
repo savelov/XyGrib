@@ -1,12 +1,14 @@
 #!/bin/bash
 # Run XyGrib's self-test on Linux under Wayland (headless Weston) or X11
 # (Xvfb), with a fresh home folder.
-#   ci/selftest/run-linux.sh <XyGrib command> <output dir> wayland|x11
-# Needs weston (wayland) or Xvfb (x11).
+#   ci/selftest/run-linux.sh <XyGrib command> <output dir> wayland|x11 [extra options]
+# e.g. -selftest-online as extra option to include the downloads.
+# Needs weston (wayland) or Xvfb (x11). Exit code: the self-test's
+# (0 all checks passed, 1 a check failed), or 3 when it wrote no report.
 set -u
-APP=$1; OUT=$2; MODE=$3
+APP=$1; OUT=$2; MODE=$3; shift 3
 HERE=$(cd "$(dirname "$0")" && pwd)
-GRIB=$HERE/../gnome-startup/test.grib2
+GRIB=$HERE/test.grib2
 mkdir -p "$OUT"
 export HOME=$(mktemp -d) APPIMAGE_EXTRACT_AND_RUN=1
 export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share XDG_CACHE_HOME=$HOME/.cache
@@ -27,8 +29,9 @@ case "$MODE" in
   *) echo "mode: wayland or x11"; exit 2 ;;
 esac
 cd "$(mktemp -d)"
-timeout 1000 $APP -Ini:appLanguage=en "-selftest:$OUT" "-selftest-grib:$GRIB" > "$OUT/selftest.log" 2>&1
-echo "exit code $?"
+timeout 1000 $APP -Ini:appLanguage=en "-selftest:$OUT" "-selftest-grib:$GRIB" "$@" > "$OUT/selftest.log" 2>&1
+rc=$?
 kill $SERVER 2>/dev/null
 grep "^selftest:" "$OUT/selftest.log" || tail -40 "$OUT/selftest.log"
-test -f "$OUT/report.json"
+[ -f "$OUT/report.json" ] || { echo "no report written (exit code $rc)"; exit 3; }
+exit $rc

@@ -17,7 +17,7 @@ APP=$(realpath "$1"); SECS=${2:-40}
 MODE=${MODE:-startup}
 HERE=$(cd "$(dirname "$0")" && pwd)
 case "$MODE" in
-  startup)       ARGS="$HERE/test.grib2"; EXTRA="" ;;
+  startup)       ARGS="$HERE/../../selftest/test.grib2"; EXTRA="" ;;
   dialog)        ARGS="-check-wayland-dialog"; EXTRA="" ;;
   dialog-native) ARGS="-check-wayland-dialog"; EXTRA="export XYGRIB_NATIVE_MODAL_DIALOGS=1" ;;
   icon)          ARGS=""; EXTRA="" ;;

@@ -1,13 +1,18 @@
 name: fedora
 
-# Fedora RPM, built on Fedora against Fedora's own Qt 6 and OpenSSL (the
-# AppImage uses the host's OpenSSL, the RPM links Fedora's), then installed
+# Fedora RPM, built on Fedora against Fedora's own Qt 6 and OpenSSL 4 (the
+# AppImage brings its own OpenSSL 3), then installed
 # in a clean Fedora and self-tested under Wayland and X11.
 
 on:
   # pushes and pull requests go through ci.yml, tags through release.yml
   workflow_dispatch:
   workflow_call:
+    inputs:
+      online:
+        description: 'Self-test downloads from GFS, ICON and ECMWF too'
+        type: boolean
+        default: false
 
 jobs:
   rpm:
@@ -73,8 +78,9 @@ jobs:
         timeout-minutes: 25
         run: |
           suffix=${{ matrix.mode == 'x11' && '-x11' || '' }}
-          ci/selftest/run-linux.sh XyGrib "$RUNNER_TEMP/selftest-fedora-x86_64$suffix" ${{ matrix.mode }}
           echo "SUFFIX=$suffix" >> "$GITHUB_ENV"
+          ci/selftest/run-linux.sh XyGrib "$RUNNER_TEMP/selftest-fedora-x86_64$suffix" ${{ matrix.mode }} \
+              ${{ inputs.online && '-selftest-online' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

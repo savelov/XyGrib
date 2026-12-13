@@ -81,7 +81,7 @@ static QJsonArray toArray (const QList<QByteArray> &list)
 //---------------------------------------------------------------------
 // Test modes from the command line
 static QString gSelfTestDir, gSelfTestGrib;
-static bool gCheckWaylandDialog = false, gCheckMenuKeys = false;
+static bool gSelfTestOnline = false, gCheckWaylandDialog = false, gCheckMenuKeys = false;
 
 bool SelfTest::parseOption (const QString &arg)
 {
@@ -89,6 +89,8 @@ bool SelfTest::parseOption (const QString &arg)
         gSelfTestDir = arg.mid(QString("-selftest:").size());
     else if (arg.startsWith("-selftest-grib:"))
         gSelfTestGrib = arg.mid(QString("-selftest-grib:").size());
+    else if (arg == "-selftest-online")
+        gSelfTestOnline = true;
     else if (arg == "-check-wayland-dialog")
         gCheckWaylandDialog = true;
     else if (arg == "-check-menu-keys")
@@ -110,7 +112,7 @@ void SelfTest::start (MainWindow *win)
 {
     if (!gSelfTestDir.isEmpty()) {
         QTimer::singleShot(1000, win, [win]() {
-            SelfTest test(win, gSelfTestDir, gSelfTestGrib);
+            SelfTest test(win, gSelfTestDir, gSelfTestGrib, gSelfTestOnline);
             QApplication::exit(test.run());
         });
     }
@@ -121,8 +123,9 @@ void SelfTest::start (MainWindow *win)
 }
 
 //---------------------------------------------------------------------
-SelfTest::SelfTest (MainWindow *win, const QString &outDir, const QString &gribFile)
-    : win(win), outDir(outDir), gribFile(gribFile)
+SelfTest::SelfTest (MainWindow *win, const QString &outDir, const QString &gribFile,
+                    bool online)
+    : win(win), outDir(outDir), gribFile(gribFile), online(online)
 {
 }
 
@@ -136,7 +139,9 @@ int SelfTest::run ()
     checkGrib();
     checkRender();
     checkMeteotable();
-    checkDownloads();
+    if (online)
+        checkDownloads();
+    evaluate();
 
     QFile f(outDir + "/report.json");
     if (!f.open(QIODevice::WriteOnly)) {
@@ -145,7 +150,59 @@ int SelfTest::run ()
     }
     f.write(QJsonDocument(report).toJson(QJsonDocument::Indented));
     log("report written");
+    if (!failures.isEmpty()) {
+        log(QString("FAILED: %1 check(s)").arg(failures.size()));
+        return 1;
+    }
+    log("all checks passed");
     return 0;
+}
+
+void SelfTest::fail (const QString &what)
+{
+    failures << what;
+    log("FAIL " + what);
+}
+
+// What must hold on any platform, without comparing with other platforms
+// (comparing the values and maps between platforms is done outside).
+void SelfTest::evaluate ()
+{
+    const QJsonObject data = report.value("data").toObject();
+    if (!data["dataDirExists"].toBool())
+        fail("data folder not found: " + data["dataDir"].toString());
+    const QJsonObject files = data["files"].toObject();
+    for (auto it = files.begin(); it != files.end(); ++it)
+        if (!it.value().toBool())
+            fail("data file missing: " + it.key());
+    const QJsonObject tr = data["xygribTranslations"].toObject();
+    for (auto it = tr.begin(); it != tr.end(); ++it) {
+        const QJsonObject o = it.value().toObject();
+        if (!o["loaded"].toBool() || o["empty"].toBool())
+            fail("XyGrib translation does not load: " + it.key());
+    }
+    const QJsonObject qtTr = data["qtTranslations"].toObject();
+    for (const char *lang : {"ru", "fr", "de"})
+        if (!qtTr[lang].toBool())
+            fail(QString("Qt translation not found: ") + lang);
+    const QJsonArray formats = data["imageFormats"].toObject()["write"].toArray();
+    for (const char *fmt : {"png", "jpg", "bmp"})
+        if (!formats.contains(QString(fmt)))
+            fail(QString("cannot save images as ") + fmt);
+    if (!report.value("tls").toObject()["supportsSsl"].toBool())
+        fail("no TLS (https downloads impossible)");
+    const QJsonObject g = report.value("grib").toObject();
+    if (!g["ok"].toBool() || !g["openedInWindow"].toBool())
+        fail("test GRIB file not decoded or not shown");
+    if (!report.value("render").toObject()["ok"].toBool())
+        fail("map not rendered");
+    if (!report.value("meteotable").toObject()["ok"].toBool())
+        fail("meteotable empty or not exported");
+    const QJsonObject dl = report.value("downloads").toObject();
+    for (auto it = dl.begin(); it != dl.end(); ++it)
+        if (!it.value().toObject()["ok"].toBool())
+            fail("download " + it.key() + ": " + it.value().toObject()["error"].toString());
+    report["failures"] = QJsonArray::fromStringList(failures);
 }
 
 //---------------------------------------------------------------------
