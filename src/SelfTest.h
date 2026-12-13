@@ -21,43 +21,54 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <QJsonObject>
 #include <QString>
+#include <QStringList>
 
 class MainWindow;
 
 //======================================================================
-// xygrib -selftest <output dir> <test.grib2>
+// xygrib -selftest:<output dir> -selftest-grib:<test.grib2> [-selftest-online]
 //
 // Runs the same checks on every platform and writes report.json plus a
 // few files (rendered maps, meteotable export, downloaded GRIBs) to the
-// output directory, then quits. CI runs it on every build and compares
-// the reports between platforms (ci/selftest/compare.py).
+// output directory, then quits with exit code 0 when every check passed
+// and 1 when one failed (listed under "failures" in the report). CI runs
+// it on every build.
 //
 //  - environment: Qt version, platform plugin, style, paths
 //  - data directory, XyGrib and Qt translations, image formats, TLS
 //  - a known GRIB file: fields, dates, values at fixed points
 //  - the map drawn to an image (with and without text) and a meteotable
-//  - real downloads from GFS, ICON-EU and ECMWF through the app's loader
+//  - with -selftest-online only: real downloads from GFS, ICON-EU, ICON
+//    and ECMWF through the app's own loader (needs the servers to answer)
 //======================================================================
 class SelfTest
 {
     public:
         // Command line: -selftest:<dir>, -selftest-grib:<file>,
-        // -check-wayland-dialog, -check-menu-keys. True if arg was one.
+        // -selftest-online, -check-wayland-dialog, -check-menu-keys.
+        // True if arg was one.
         static bool parseOption (const QString &arg);
         // Starts the requested test mode once the main window is up
         static void start (MainWindow *win);
         // A test mode is running (no update check, no file opened at start)
         static bool active ();
 
-        SelfTest (MainWindow *win, const QString &outDir, const QString &gribFile);
+        SelfTest (MainWindow *win, const QString &outDir, const QString &gribFile,
+                  bool online);
         // Runs everything (nested event loops for the downloads) and
-        // returns the process exit code: 0 when the report was written.
+        // returns the process exit code: 0 all checks passed, 1 a check
+        // failed, 2 the report could not be written.
         int run ();
 
     private:
         MainWindow *win;
         QString outDir, gribFile;
+        bool online;
         QJsonObject report;
+        QStringList failures;
+
+        void fail (const QString &what);
+        void evaluate ();
 
         void checkEnvironment ();
         void checkData ();
