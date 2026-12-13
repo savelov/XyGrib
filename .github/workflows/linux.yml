@@ -258,35 +258,31 @@ jobs:
             echo "::endgroup::"
           done
 
-      # Same functional checks on every platform; ci.yml compares the reports
-      - name: Self-test
-        timeout-minutes: 20
+      # Same functional checks on every platform; ci.yml compares the reports.
+      # Under Wayland and under X11 (Xvfb), as the AppImage runs on both.
+      - name: Self-test (Wayland and X11)
+        timeout-minutes: 30
         run: |
-          sudo apt-get install -y -qq --no-install-recommends weston >/dev/null
+          sudo apt-get install -y -qq --no-install-recommends weston xvfb >/dev/null
           arch=${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}
-          out=$RUNNER_TEMP/selftest-linux-$arch
-          app=$(realpath dist/*.AppImage); grib=$PWD/ci/gnome-startup/test.grib2
-          export HOME=$(mktemp -d) APPIMAGE_EXTRACT_AND_RUN=1
-          export XDG_RUNTIME_DIR=$(mktemp -d) && chmod 700 "$XDG_RUNTIME_DIR"
-          weston --backend=headless-backend.so --socket=wl-st --idle-time=0 &
-          for i in $(seq 20); do [ -S "$XDG_RUNTIME_DIR/wl-st" ] && break; sleep 0.5; done
-          export WAYLAND_DISPLAY=wl-st; unset DISPLAY
-          cd "$(mktemp -d)"
-          set +e
-          timeout 1000 "$app" -Ini:appLanguage=en "-selftest:$out" "-selftest-grib:$grib" > selftest.log 2>&1
-          echo "exit code $?"
-          set -e
-          kill %1 || true
-          grep "^selftest:" selftest.log || tail -40 selftest.log
-          cp selftest.log "$out/" || true
-          test -f "$out/report.json"
-          echo "SELFTEST_DIR=$out" >> "$GITHUB_ENV"
+          app=$(realpath dist/*.AppImage)
+          ok=0
+          ci/selftest/run-linux.sh "$app" "$RUNNER_TEMP/selftest/selftest-linux-$arch" wayland || ok=1
+          ci/selftest/run-linux.sh "$app" "$RUNNER_TEMP/selftest/selftest-linux-$arch-x11" x11 || ok=1
+          exit $ok
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: selftest-linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}
-          path: ${{ env.SELFTEST_DIR }}
+          path: ${{ runner.temp }}/selftest/selftest-linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}-x11
+          path: ${{ runner.temp }}/selftest/selftest-linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}-x11
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4

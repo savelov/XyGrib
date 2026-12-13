@@ -1,7 +1,7 @@
 name: ci
 
 # Every push and pull request: the three platform builds (the same
-# workflows release.yml calls), then a comparison of their self-tests
+# workflows release.yml calls) plus a Fedora RPM, then a comparison of their self-tests
 # (XyGrib -selftest, see src/SelfTest.h): the same checks on Linux x86_64
 # and aarch64, Windows x64 and ARM64 and macOS, which must all pass and
 # agree. The table is in the run's summary page.
@@ -23,9 +23,48 @@ jobs:
     uses: ./.github/workflows/windows.yml
   macos:
     uses: ./.github/workflows/macos.yml
+  fedora:
+    uses: ./.github/workflows/fedora.yml
+
+  # The AppImage on Fedora: it uses the host's OpenSSL, so there it should
+  # report Fedora's (newer) OpenSSL instead of the build runner's.
+  appimage-on-fedora:
+    needs: linux
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [wayland, x11]
+    steps:
+      - name: Desktop libraries an AppImage expects from the host
+        run: |
+          dnf -y -q install git weston xorg-x11-server-Xvfb dejavu-sans-fonts mesa-dri-drivers \
+              mesa-libGL mesa-libEGL libglvnd-opengl fontconfig openssl-libs ca-certificates \
+              libxkbcommon libxkbcommon-x11 xcb-util-cursor xcb-util-wm xcb-util-image \
+              xcb-util-keysyms xcb-util-renderutil libX11-xcb libSM libICE procps-ng >/dev/null
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: XyGrib-linux-x86_64
+          path: appimage
+      - name: Self-test (${{ matrix.mode }})
+        timeout-minutes: 25
+        run: |
+          chmod +x appimage/*.AppImage
+          suffix=${{ matrix.mode == 'x11' && '-x11' || '' }}
+          ci/selftest/run-linux.sh "$(realpath appimage/*.AppImage)" \
+              "$RUNNER_TEMP/selftest-appimage-on-fedora$suffix" ${{ matrix.mode }}
+          echo "SUFFIX=$suffix" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-appimage-on-fedora${{ env.SUFFIX }}
+          path: ${{ runner.temp }}/selftest-appimage-on-fedora${{ env.SUFFIX }}
+          if-no-files-found: warn
 
   compare:
-    needs: [linux, windows, macos]
+    needs: [linux, windows, macos, fedora, appimage-on-fedora]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     permissions:
