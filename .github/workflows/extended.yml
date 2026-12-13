@@ -112,7 +112,9 @@ jobs:
       - name: Wayland dialog check
         run: |
           set -e
-          sudo apt-get install -y -qq --no-install-recommends weston >/dev/null
+          # the desktop libraries an AppImage leaves to the host
+          sudo apt-get install -y -qq --no-install-recommends weston libopengl0 libegl1 libgl1 \
+              libxkbcommon0 libfontconfig1 >/dev/null
           export HOME=$(mktemp -d) APPIMAGE_EXTRACT_AND_RUN=1
           export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share \
                  XDG_CACHE_HOME=$HOME/.cache
