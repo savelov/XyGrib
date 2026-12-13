@@ -57,5 +57,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release/* --clobber
           else
-            gh release create "$TAG" release/* --title "XyGrib $TAG" --generate-notes
+            # v1.4.0-beta1, v1.4.0-rc1, ...: a pre-release, never shown as "Latest"
+            case "$TAG" in *-*) PRE=--prerelease ;; *) PRE= ;; esac
+            gh release create "$TAG" release/* --title "XyGrib $TAG" --generate-notes $PRE
           fi
