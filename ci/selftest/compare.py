@@ -194,7 +194,7 @@ def main():
     row("Map with labels vs reference (fonts)", lambda r, d: render(r, d, "map_full.png")[:1] + (None,))
 
     # downloads
-    for model in ["GFS", "ICON-EU", "ICON"]:
+    for model in ["GFS", "ICON-EU", "ICON", "ECMWF"]:
         def dl(r, d, m=model):
             x = get(r, f"downloads.{m}")
             if not x:
@@ -207,7 +207,7 @@ def main():
         row(f"Download {model}", dl, must="ok")
     # the same request must give the same set of fields on every platform
     sets = {p: tuple(tuple(sorted(get(reports[p][0], f"downloads.{m}.grib.fields", [])))
-                     for m in ["GFS", "ICON-EU", "ICON"]) for p in platforms}
+                     for m in ["GFS", "ICON-EU", "ICON", "ECMWF"]) for p in platforms}
     if len(set(sets.values())) > 1:
         failures.append(f"downloaded fields differ between platforms: {sets}")
 

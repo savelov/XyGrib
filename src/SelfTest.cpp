@@ -420,7 +420,7 @@ void SelfTest::checkDownloads ()
 {
     QJsonObject dl;
     struct { const char *model; float res; } models[] = {
-        {"GFS", 0.25f}, {"ICON-EU", 0.06f}, {"ICON", 0.25f},
+        {"GFS", 0.25f}, {"ICON-EU", 0.06f}, {"ICON", 0.25f}, {"ECMWF", 0.25f},
     };
     for (const auto &m : models) {
         log(QString("downloading ") + m.model);
