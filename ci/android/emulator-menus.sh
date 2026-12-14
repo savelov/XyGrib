@@ -15,6 +15,8 @@ PKG=org.opengribs.xygrib
 mkdir -p "$OUT"
 
 adb shell am force-stop $PKG
+# no "isn't responding" dialogs from the slow emulator over the app
+adb shell settings put global hide_error_dialogs 1
 adb logcat -c
 adb shell "am start -W -n $PKG/org.qtproject.qt.android.bindings.QtActivity \
     -e applicationArguments '-Ini:appLanguage=en -log-menus'"
@@ -24,8 +26,23 @@ for i in $(seq 60); do
 done
 sleep 2
 
-pos () {   # pos <menu name> -> "x y"
-    adb logcat -d | grep -o "selftest: menubar: $1 [0-9]* [0-9]*" | tail -1 | awk '{print $4, $5}'
+# Qt's positions are relative to its window; where the window is on the
+# screen (below the status bar) comes from Android's view hierarchy.
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb shell cat /sdcard/ui.xml > "$OUT/ui.xml" 2>/dev/null
+read -r OX OY < <(python3 - "$OUT/ui.xml" "$PKG" <<'PY'
+import re, sys
+xml = open(sys.argv[1], errors="replace").read()
+tops = [(int(m.group(1)), int(m.group(2)))
+        for m in re.finditer(r'package="%s"[^>]*bounds="\[(\d+),(\d+)\]' % re.escape(sys.argv[2]), xml)]
+print(*(min(tops, key=lambda t: t[1]) if tops else (0, 0)))
+PY
+)
+echo "XyGrib window at: $OX,$OY"
+echo "$OX $OY" > "$OUT/offset.txt"
+pos () {   # pos <menu name> -> "x y" on the screen
+    adb logcat -d | grep -o "selftest: menubar: $1 [0-9]* [0-9]*" | tail -1 \
+        | awk -v ox="$OX" -v oy="$OY" '{print $4 + ox, $5 + oy}'
 }
 SEA=$(pos Sea); EARTH=$(pos Earth)
 echo "Sea at: $SEA, Earth at: $EARTH"
@@ -44,6 +61,7 @@ python3 - "$OUT" <<'EOF'
 import re, sys
 from PIL import Image, ImageChops
 out = sys.argv[1]
+ox, oy = map(int, open(f"{out}/offset.txt").read().split())
 shown = [l for l in open(f"{out}/logcat.txt", errors="replace") if "selftest: menu shown:" in l]
 geo = [re.search(r"menu shown: (\S+) visible=(\S+) (-?\d+) (-?\d+) (\d+) (\d+)", l).groups() for l in shown]
 base = Image.open(f"{out}/0-start.png").convert("RGB")
@@ -55,6 +73,7 @@ for shot, idx in expect.items():
         print(f"{shot}: no 'menu shown' logged"); bad += 1; continue
     name, vis, x, y, w, h = geo[idx]
     x, y, w, h = map(int, (x, y, w, h))
+    x, y = x + ox, y + oy
     img = Image.open(f"{out}/{shot}.png").convert("RGB")
     box = (max(x, 0), max(y, 0), min(x + w, img.width), min(y + h, img.height))
     diff = ImageChops.difference(base.crop(box), img.crop(box)).convert("L")

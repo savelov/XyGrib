@@ -105,6 +105,7 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
+          profile: pixel_tablet     # landscape, large: closer to DeX
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           # online: the downloads go over https with the bundled OpenSSL
