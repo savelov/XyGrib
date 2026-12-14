@@ -19,11 +19,17 @@ endforeach()
 
 # Qt's own translations (dialog buttons etc.) for XyGrib's languages, as on
 # the desktop (Util::loadQtTranslation looks in assets:/translations).
+# The .qm files are the same on every platform: take them from the desktop
+# Qt (QT_HOST_PATH) when the Android Qt has none.
+set(_qttr ${QT6_INSTALL_PREFIX}/translations)
+if(NOT EXISTS ${_qttr}/qtbase_de.qm AND EXISTS ${QT_HOST_PATH}/translations/qtbase_de.qm)
+    set(_qttr ${QT_HOST_PATH}/translations)
+endif()
+message(STATUS "Qt translations for the APK from ${_qttr}")
 foreach(_lang fr fi de ru pl pt pt_BR es it nl cs ar he zh_CN)
     foreach(_name qt_${_lang}.qm qtbase_${_lang}.qm)
-        if(EXISTS ${QT6_INSTALL_PREFIX}/translations/${_name})
-            file(COPY ${QT6_INSTALL_PREFIX}/translations/${_name}
-                 DESTINATION ${_pkg}/assets/translations)
+        if(EXISTS ${_qttr}/${_name})
+            file(COPY ${_qttr}/${_name} DESTINATION ${_pkg}/assets/translations)
         endif()
     endforeach()
 endforeach()
