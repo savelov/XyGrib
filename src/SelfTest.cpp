@@ -85,7 +85,8 @@ static QJsonArray toArray (const QList<QByteArray> &list)
 //---------------------------------------------------------------------
 // Test modes from the command line
 static QString gSelfTestDir, gSelfTestGrib;
-static bool gSelfTestOnline = false, gCheckWaylandDialog = false, gCheckMenuKeys = false;
+static bool gSelfTestOnline = false, gCheckWaylandDialog = false, gCheckMenuKeys = false,
+            gLogMenus = false;
 
 bool SelfTest::parseOption (const QString &arg)
 {
@@ -99,6 +100,8 @@ bool SelfTest::parseOption (const QString &arg)
         gCheckWaylandDialog = true;
     else if (arg == "-check-menu-keys")
         gCheckMenuKeys = true;
+    else if (arg == "-log-menus")
+        gLogMenus = true;
     else
         return false;
     return true;
@@ -106,11 +109,12 @@ bool SelfTest::parseOption (const QString &arg)
 
 bool SelfTest::active ()
 {
-    return !gSelfTestDir.isEmpty() || gCheckWaylandDialog || gCheckMenuKeys;
+    return !gSelfTestDir.isEmpty() || gCheckWaylandDialog || gCheckMenuKeys || gLogMenus;
 }
 
 static void startMenuKeyCheck (MainWindow *win);
 static void startWaylandDialogCheck (MainWindow *win);
+static void startMenuLog (MainWindow *win);
 
 void SelfTest::start (MainWindow *win)
 {
@@ -124,6 +128,53 @@ void SelfTest::start (MainWindow *win)
         startMenuKeyCheck(win);
     if (gCheckWaylandDialog)
         startWaylandDialogCheck(win);
+    if (gLogMenus)
+        startMenuLog(win);
+}
+
+//---------------------------------------------------------------------
+// -log-menus: for UI tests driven from outside (ci/android/emulator-menus.sh).
+// Logs where each menu title is on the screen and, when a menu opens, its
+// geometry, both in physical pixels (what adb's input and screencap use).
+// The program keeps running.
+static QString menuName (const QAction *a)
+{
+    return a->text().remove('&').simplified().replace(' ', '_');
+}
+
+static void startMenuLog (MainWindow *win)
+{
+    QTimer::singleShot(3000, win, [win]() {
+        QMenuBar *bar = win->findChild<QMenuBar *>();
+        if (!bar) {
+            log("menubar: none");
+            return;
+        }
+        const qreal dpr = win->devicePixelRatioF();
+        for (QAction *a : bar->actions()) {
+            QMenu *m = a->menu();
+            if (!m)
+                continue;
+            const QPoint c = bar->mapToGlobal(bar->actionGeometry(a).center());
+            log(QString("menubar: %1 %2 %3").arg(menuName(a))
+                    .arg(qRound(c.x() * dpr)).arg(qRound(c.y() * dpr)));
+            const QString name = menuName(a);
+            QObject::connect(m, &QMenu::aboutToShow, m, [m, name, dpr]() {
+                // the geometry is final once the popup is shown
+                QTimer::singleShot(300, m, [m, name, dpr]() {
+                    const QRect g = m->geometry();
+                    log(QString("menu shown: %1 visible=%2 %3 %4 %5 %6").arg(name)
+                            .arg(m->isVisible())
+                            .arg(qRound(g.x() * dpr)).arg(qRound(g.y() * dpr))
+                            .arg(qRound(g.width() * dpr)).arg(qRound(g.height() * dpr)));
+                });
+            });
+            QObject::connect(m, &QMenu::aboutToHide, m, [name]() {
+                log("menu hidden: " + name);
+            });
+        }
+        log("menus ready");
+    });
 }
 
 //---------------------------------------------------------------------

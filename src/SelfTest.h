@@ -45,7 +45,8 @@ class SelfTest
 {
     public:
         // Command line: -selftest:<dir>, -selftest-grib:<file>,
-        // -selftest-online, -check-wayland-dialog, -check-menu-keys.
+        // -selftest-online, -check-wayland-dialog, -check-menu-keys,
+        // -log-menus.
         // True if arg was one.
         static bool parseOption (const QString &arg);
         // Starts the requested test mode once the main window is up

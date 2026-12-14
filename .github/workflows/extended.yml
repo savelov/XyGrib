@@ -44,6 +44,8 @@ jobs:
     with: { online: true }
   android:
     uses: ./.github/workflows/android.yml
+    permissions:
+      contents: write     # android.yml may publish screenshots
 
   # The AppImage on other distributions than the build runner's, each with
   # only the desktop libraries an AppImage expects from the host. The
