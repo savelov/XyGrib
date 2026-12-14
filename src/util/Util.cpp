@@ -899,6 +899,7 @@ QString Util::loadQtTranslation (QTranslator &tr, const QString &lang)
         app + "/../translations",
         app + "/../Resources/translations",
         app + "/../share/qt6/translations",
+        "assets:/translations",            // Android: packed in the APK
     };
     // XyGrib's language codes that Qt names differently
     QStringList codes = {lang};

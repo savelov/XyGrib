@@ -10,6 +10,23 @@ file(REMOVE_RECURSE ${_pkg})
 file(COPY ${CMAKE_SOURCE_DIR}/data DESTINATION ${_pkg}/assets
      PATTERN "CMakeLists.txt" EXCLUDE
      PATTERN "*.ts" EXCLUDE)
+# Android's packaging unpacks *.gz assets and drops the extension; pack
+# them as *.gz_, prepareData restores the name.
+file(GLOB_RECURSE _gz ${_pkg}/assets/data/*.gz)
+foreach(_f ${_gz})
+    file(RENAME ${_f} ${_f}_)
+endforeach()
+
+# Qt's own translations (dialog buttons etc.) for XyGrib's languages, as on
+# the desktop (Util::loadQtTranslation looks in assets:/translations).
+foreach(_lang fr fi de ru pl pt pt_BR es it nl cs ar he zh_CN)
+    foreach(_name qt_${_lang}.qm qtbase_${_lang}.qm)
+        if(EXISTS ${QT6_INSTALL_PREFIX}/translations/${_name})
+            file(COPY ${QT6_INSTALL_PREFIX}/translations/${_name}
+                 DESTINATION ${_pkg}/assets/translations)
+        endif()
+    endforeach()
+endforeach()
 
 # The launcher icon: the sun, as on the desktop.
 file(COPY ${CMAKE_SOURCE_DIR}/data/img/xyGrib_256.png DESTINATION ${_pkg}/res/drawable)

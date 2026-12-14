@@ -32,7 +32,11 @@ void AndroidIntegration::prepareData ()
     QDirIterator it("assets:/data", QDir::Files, QDirIterator::Subdirectories);
     while (it.hasNext()) {
         const QString src = it.next();
-        const QString dst = target + src.mid(QString("assets:/data").size());
+        QString dst = target + src.mid(QString("assets:/data").size());
+        // Android's packaging unpacks *.gz assets, so they are packed as
+        // *.gz_ (ci/android/android.cmake); the readers expect *.gz
+        if (dst.endsWith(".gz_"))
+            dst.chop(1);
         QDir().mkpath(QFileInfo(dst).path());
         if (QFile::copy(src, dst)) {
             QFile::setPermissions(dst, QFile::ReadOwner | QFile::WriteOwner);
