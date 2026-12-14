@@ -23,6 +23,8 @@ namespace AndroidIntegration
     // frame: they cannot be moved or closed, and one opened at its desktop
     // position can lie half outside (animation, meteotable, SkewT). Open
     // non-modal windows filling the main window; Back (and Esc) closes them.
+    // A window whose contents change size after it opened is repainted
+    // (Android otherwise shows the old size until the next input event).
     void installWindowHandling ();
 }
 

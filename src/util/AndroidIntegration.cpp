@@ -128,6 +128,17 @@ public:
                     pw->setGeometry(main->geometry());
             });
         }
+        else if (e->type() == QEvent::LayoutRequest && isExtraWindow(w) && w->isVisible()) {
+            // A window whose contents change size after it opened (server
+            // status: the answer comes later) keeps showing its old size on
+            // Android until something repaints it (seen: hovering a button).
+            // Repaint it once the layout has applied the new size.
+            QPointer<QWidget> pw(w);
+            QTimer::singleShot(0, w, [pw]() {
+                if (pw)
+                    pw->update();
+            });
+        }
         else if (e->type() == QEvent::KeyPress
                  && static_cast<QKeyEvent *>(e)->key() == Qt::Key_Back) {
             QWidget *top = w->window();
