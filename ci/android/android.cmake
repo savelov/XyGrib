@@ -51,6 +51,9 @@ else()
     message(WARNING "No Qt manifest template at ${_tmpl}: the APK gets Qt's default icon")
 endif()
 
+# The Android properties below are plain strings, valid JSON either way.
+qt_policy(SET QTP0002 NEW)
+
 if(NOT XYGRIB_ANDROID_VERSION_CODE)
     set(XYGRIB_ANDROID_VERSION_CODE 1)
 endif()

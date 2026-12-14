@@ -27,6 +27,9 @@ case $ABI in
     *) echo "unknown ABI $ABI"; exit 1 ;;
 esac
 MIN_API=28            # Qt 6's minimum
+# The NDK's toolchain files declare cmake_minimum_required(VERSION 3.6),
+# which CMake 4 warns about at every compiler check: treat them as 3.10.
+POLICY=-DCMAKE_POLICY_VERSION_MINIMUM=3.10
 export ANDROID_NDK_HOME=$ANDROID_NDK_ROOT
 VCPKG=${VCPKG_ROOT:+$VCPKG_ROOT/}vcpkg
 
@@ -40,7 +43,7 @@ if [ ! -f "$WORK/nova/lib/libnova.a" ]; then
     curl -sfL -o "$WORK/libnova.tar.xz" \
         http://archive.ubuntu.com/ubuntu/pool/universe/libn/libnova/libnova_0.16.orig.tar.xz
     tar -xf "$WORK/libnova.tar.xz" -C "$WORK"
-    cmake -S "$SRC/ci/android/libnova" -B "$WORK/nova-build" -G Ninja \
+    cmake -S "$SRC/ci/android/libnova" -B "$WORK/nova-build" -G Ninja $POLICY \
         -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
         -DANDROID_ABI="$ABI" -DANDROID_PLATFORM="android-$MIN_API" \
         -DCMAKE_BUILD_TYPE=Release -DLIBNOVA_SRC="$WORK/libnova" \
@@ -54,7 +57,7 @@ echo "== OpenSSL"
 
 echo "== XyGrib"
 OPENJPEG_INC=$(ls -d "$V"/include/openjpeg-2.* | head -1)
-"$QT_ROOT_DIR/bin/qt-cmake" -S "$SRC" -B "$WORK/build" -G Ninja \
+"$QT_ROOT_DIR/bin/qt-cmake" -S "$SRC" -B "$WORK/build" -G Ninja $POLICY \
     -DCMAKE_BUILD_TYPE="${XYGRIB_ANDROID_BUILD_TYPE:-Release}" \
     -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
     -DGEN_TRANSLATIONS=OFF \
