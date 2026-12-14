@@ -54,12 +54,12 @@ jobs:
 
       - name: Build the APK
         env:
-          VCPKG_ROOT: ${{ env.VCPKG_INSTALLATION_ROOT }}
           XYGRIB_ANDROID_BUILD_TYPE: ${{ matrix.type }}
           XYGRIB_ANDROID_VERSION_CODE: ${{ github.run_number }}
         run: |
           echo "NDK: $ANDROID_NDK_ROOT"
-          ANDROID_SDK_ROOT=$ANDROID_HOME ci/android/build.sh ${{ matrix.abi }} dist
+          VCPKG_ROOT=$VCPKG_INSTALLATION_ROOT ANDROID_SDK_ROOT=$ANDROID_HOME \
+            ci/android/build.sh ${{ matrix.abi }} dist
 
       - uses: actions/upload-artifact@v4
         with:
