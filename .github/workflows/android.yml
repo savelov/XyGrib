@@ -38,11 +38,12 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.12.1'
-          host: linux
+          # Qt 6.7 and later publish Android under the "all_os" host; the
+          # action adds the desktop Qt that the Android Qt's tools need.
+          host: all_os
           target: android
           arch: ${{ matrix.qtarch }}
           modules: 'qt5compat'
-          autodesktop: true
           cache: true
 
       # the cross-compiled libraries take most of the build time
