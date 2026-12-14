@@ -18,6 +18,12 @@ namespace AndroidIntegration
     // open files with C stdio, so copy such a file into the app's cache and
     // return that path; any other path is returned as it is.
     QString localCopy (const QString &path);
+
+    // Android draws extra windows inside the app's own window, without a
+    // frame: they cannot be moved or closed, and one opened at its desktop
+    // position can lie half outside (animation, meteotable, SkewT). Open
+    // non-modal windows filling the main window; Back (and Esc) closes them.
+    void installWindowHandling ();
 }
 
 #endif

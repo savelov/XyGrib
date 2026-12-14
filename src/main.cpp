@@ -53,6 +53,7 @@ int main (int argc, char *argv[])
     QApplication app(argc, argv);
     // Movable modal dialogs on Wayland (see WaylandDialogs.h)
     WaylandDialogs::install();
+    AndroidIntegration::installWindowHandling();   // Android: extra windows
     // Lets GNOME/Wayland match the window to the desktop file so the
     // dock uses the Icon= entry instead of the tiny window icon. In the
     // AppImage the app id comes from the organisation domain instead

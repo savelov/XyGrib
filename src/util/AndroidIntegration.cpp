@@ -9,6 +9,12 @@
 #include <QStandardPaths>
 #include <QUrl>
 #include <QtDebug>
+#include <QApplication>
+#include <QKeyEvent>
+#include <QMainWindow>
+#include <QPointer>
+#include <QTimer>
+#include <QWidget>
 
 #include "Version.h"
 
@@ -89,9 +95,61 @@ QString AndroidIntegration::localCopy (const QString &path)
     return dst;
 }
 
+namespace {
+QWidget *mainWindow ()
+{
+    for (QWidget *w : QApplication::topLevelWidgets())
+        if (qobject_cast<QMainWindow *>(w))
+            return w;
+    return nullptr;
+}
+
+bool isExtraWindow (QWidget *w)
+{
+    if (!w->isWindow() || w == mainWindow())
+        return false;
+    const Qt::WindowType t = w->windowType();
+    return t == Qt::Window || t == Qt::Dialog;
+}
+
+class WindowHandling : public QObject
+{
+public:
+    bool eventFilter (QObject *o, QEvent *e) override
+    {
+        if (!o->isWidgetType())
+            return false;
+        QWidget *w = static_cast<QWidget *>(o);
+        if (e->type() == QEvent::Show && isExtraWindow(w) && !w->isModal()) {
+            QPointer<QWidget> pw(w);
+            QTimer::singleShot(0, w, [pw]() {
+                QWidget *main = mainWindow();
+                if (pw && main)
+                    pw->setGeometry(main->geometry());
+            });
+        }
+        else if (e->type() == QEvent::KeyPress
+                 && static_cast<QKeyEvent *>(e)->key() == Qt::Key_Back) {
+            QWidget *top = w->window();
+            if (isExtraWindow(top)) {
+                top->close();
+                return true;
+            }
+        }
+        return false;
+    }
+};
+}
+
+void AndroidIntegration::installWindowHandling ()
+{
+    qApp->installEventFilter(new WindowHandling);
+}
+
 #else
 
 void AndroidIntegration::prepareData () {}
 QString AndroidIntegration::localCopy (const QString &path) { return path; }
+void AndroidIntegration::installWindowHandling () {}
 
 #endif
