@@ -52,6 +52,14 @@ jobs:
           path: build-android/${{ matrix.abi }}/vcpkg
           key: android-vcpkg-${{ matrix.abi }}-${{ hashFiles('ci/android/build.sh') }}
 
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-gradle-${{ matrix.abi }}-${{ hashFiles('ci/android/build.sh') }}
+          restore-keys: android-gradle-${{ matrix.abi }}-
+
       - name: Build the APK
         env:
           XYGRIB_ANDROID_BUILD_TYPE: ${{ matrix.type }}

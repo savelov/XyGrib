@@ -73,7 +73,14 @@ export QT_ANDROID_KEYSTORE_PATH=${QT_ANDROID_KEYSTORE_PATH:-$SRC/ci/android/poc-
 export QT_ANDROID_KEYSTORE_ALIAS=${QT_ANDROID_KEYSTORE_ALIAS:-xygrib-poc}
 export QT_ANDROID_KEYSTORE_STORE_PASS=${QT_ANDROID_KEYSTORE_STORE_PASS:-xygrib-poc}
 export QT_ANDROID_KEYSTORE_KEY_PASS=${QT_ANDROID_KEYSTORE_KEY_PASS:-xygrib-poc}
-cmake --build "$WORK/build" --target apk
+# Gradle downloads its plugins from Maven Central, which sometimes answers
+# "429 Too Many Requests": try again after a pause.
+for attempt in 1 2 3; do
+    cmake --build "$WORK/build" --target apk && break
+    [ $attempt = 3 ] && exit 1
+    echo "APK packaging failed (attempt $attempt), retrying in $((attempt * 60)) s"
+    sleep $((attempt * 60))
+done
 
 APK=$(find "$WORK/build" -name "*.apk" ! -name "*unsigned*" | head -1)
 [ -n "$APK" ] || APK=$(find "$WORK/build" -name "*.apk" | head -1)
