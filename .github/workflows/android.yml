@@ -26,8 +26,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # CMake 4: the runner has 3.31, which warns about the NDK's
+      # cmake_minimum_required(3.6) and does not know
+      # CMAKE_POLICY_VERSION_MINIMUM (ci/android/build.sh)
       - name: Tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ninja-build >/dev/null
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ninja-build >/dev/null
+          pip install --quiet --user "cmake>=4,<5"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - uses: actions/setup-java@v4
         with:

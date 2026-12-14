@@ -33,6 +33,7 @@ POLICY=-DCMAKE_POLICY_VERSION_MINIMUM=3.10
 export ANDROID_NDK_HOME=$ANDROID_NDK_ROOT
 VCPKG=${VCPKG_ROOT:+$VCPKG_ROOT/}vcpkg
 
+cmake --version | head -1
 echo "== vcpkg ($TRIPLET)"
 "$VCPKG" install --triplet "$TRIPLET" --x-install-root="$WORK/vcpkg" \
     "proj[core]" openjpeg libpng bzip2 libaec
