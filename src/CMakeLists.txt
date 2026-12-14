@@ -157,15 +157,15 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/GUI ${GUI_GENERATED_HEADERS})
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${AEC_INCLUDE_DIR})
 
-target_link_libraries(${CMAKE_PROJECT_NAME} g2clib gui util map ${LIBNOVA_LIBRARY} ${OPENJPEG_LIBRARIES} Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Xml Qt6::Core5Compat ${BZIP2_LIBRARIES} ${ZLIB_LIBRARIES} ${PROJ_LIBRARIES} ${PNG_LIBRARIES})
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE g2clib gui util map ${LIBNOVA_LIBRARY} ${OPENJPEG_LIBRARIES} Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Xml Qt6::Core5Compat ${BZIP2_LIBRARIES} ${ZLIB_LIBRARIES} ${PROJ_LIBRARIES} ${PNG_LIBRARIES})
 
 if(NOT ANDROID)
-    target_link_libraries(${CMAKE_PROJECT_NAME} Qt6::PrintSupport)
+    target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Qt6::PrintSupport)
 endif()
 
 # Sanitizers, part 2/2
 if ( CMAKE_VERSION VERSION_GREATER 3.4 )
   if (NOT "${ENABLE_SANITIZER}" MATCHES "none")
-     target_link_libraries(${CMAKE_PROJECT_NAME} -fsanitize=${ENABLE_SANITIZER})
+     target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE -fsanitize=${ENABLE_SANITIZER})
   endif()
 endif()
