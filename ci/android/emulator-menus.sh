@@ -38,6 +38,13 @@ tops = [(int(m.group(1)), int(m.group(2)))
 print(*(min(tops, key=lambda t: t[1]) if tops else (0, 0)))
 PY
 )
+# Qt places its window at the top of the screen but draws its contents
+# below the status bar: add the status bar's height when the dump gives 0.
+if [ "$OY" = 0 ]; then
+    SB=$(adb shell dumpsys window | grep -o "type=statusBars frame=\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]" \
+         | head -1 | sed 's/.*\]\[[0-9]*,\([0-9]*\)\]/\1/')
+    OY=${SB:-0}
+fi
 echo "XyGrib window at: $OX,$OY"
 echo "$OX $OY" > "$OUT/offset.txt"
 pos () {   # pos <menu name> -> "x y" on the screen

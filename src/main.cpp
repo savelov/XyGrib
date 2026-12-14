@@ -50,6 +50,13 @@ int main (int argc, char *argv[])
     // top-level surfaces compete for text-input focus.
     if (qEnvironmentVariableIsEmpty("QT_LOGGING_RULES"))
         qputenv("QT_LOGGING_RULES", "qt.qpa.wayland.textinput=false");
+#ifdef Q_OS_ANDROID
+    // Qt for Android converts points to pixels at 72 DPI, the desktop at 96:
+    // XyGrib's fonts (set in points) came out a quarter smaller, the wave
+    // and altitude tables tiny next to Android's own 14 px labels.
+    if (qEnvironmentVariableIsEmpty("QT_FONT_DPI"))
+        qputenv("QT_FONT_DPI", "96");
+#endif
     QApplication app(argc, argv);
     // Movable modal dialogs on Wayland (see WaylandDialogs.h)
     WaylandDialogs::install();
