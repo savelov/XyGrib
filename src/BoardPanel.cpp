@@ -450,11 +450,19 @@ void BoardPanel::updateLabelsSizes()
 	QFont fontAlt = Font::getFont(FONT_AltitudeLabel);
 	QFont fontAltTitle = Font::getFont(FONT_AltitudeLabelTitle);
 
-	// Font size: 80 % of general font size
-	int sz = (int)(0.8*(qApp->font().pointSize()+0.5));
-	fontAlt.setPointSize (sz);
-	fontAltTitle.setPointSize (sz);
-	//DBG("%d %d", qApp->font().pointSize(),sz);	
+	// Font size: 80 % of general font size. Android gives the application
+	// font in pixels (pointSize() is -1 there): then 80 % of the pixel size.
+	const QFont appFont = qApp->font();
+	if (appFont.pointSize() > 0) {
+		int sz = (int)(0.8*(appFont.pointSize()+0.5));
+		fontAlt.setPointSize (sz);
+		fontAltTitle.setPointSize (sz);
+	}
+	else if (appFont.pixelSize() > 0) {
+		int px = qMax(6, qRound(0.8*appFont.pixelSize()));
+		fontAlt.setPixelSize (px);
+		fontAltTitle.setPixelSize (px);
+	}
 	
 	lbAltTitle.setFont (fontAltTitle);
 	lb925.setFont (fontAlt);

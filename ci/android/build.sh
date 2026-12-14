@@ -91,5 +91,12 @@ APK=$(find "$WORK/build" -name "*.apk" ! -name "*unsigned*" | head -1)
 [ -n "$APK" ] || APK=$(find "$WORK/build" -name "*.apk" | head -1)
 echo "APK: $APK"
 [ -n "$APK" ] || { echo "no APK built"; exit 1; }
+# the launcher icon and label, as Android sees them
+AAPT2=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+if [ -n "$AAPT2" ]; then
+    "$AAPT2" dump badging "$APK" | grep -E "^(package|application):" | cut -c1-200
+    "$AAPT2" dump badging "$APK" | grep -q "^application:.*icon=" \
+        || { echo "the APK has no launcher icon"; exit 1; }
+fi
 cp "$APK" "$OUT/XyGrib-android-$ABI.apk"
 ls -la "$OUT"

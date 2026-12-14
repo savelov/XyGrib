@@ -42,7 +42,12 @@ file(RENAME ${_pkg}/res/drawable/xyGrib_256.png ${_pkg}/res/drawable/icon.png)
 set(_tmpl "${QT6_INSTALL_PREFIX}/src/android/templates/AndroidManifest.xml")
 if(EXISTS "${_tmpl}")
     file(READ "${_tmpl}" _manifest)
-    if(NOT _manifest MATCHES "android:icon=")
+    # Qt's template has an android:icon placeholder (filled from
+    # QT_ANDROID_APP_ICON, below); older ones have no attribute at all
+    if(_manifest MATCHES "android:icon=")
+        string(REGEX REPLACE "android:icon=\"[^\"]*\"" "android:icon=\"@drawable/icon\""
+               _manifest "${_manifest}")
+    else()
         string(REPLACE "<application " "<application android:icon=\"@drawable/icon\" "
                _manifest "${_manifest}")
     endif()
@@ -61,6 +66,7 @@ set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES
     QT_ANDROID_PACKAGE_SOURCE_DIR ${_pkg}
     QT_ANDROID_PACKAGE_NAME org.opengribs.xygrib
     QT_ANDROID_APP_NAME XyGrib
+    QT_ANDROID_APP_ICON "@drawable/icon"
     QT_ANDROID_VERSION_NAME ${XYGRIB_VERSION}
     QT_ANDROID_VERSION_CODE ${XYGRIB_ANDROID_VERSION_CODE})
 
