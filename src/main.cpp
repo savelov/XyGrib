@@ -40,6 +40,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "ColorScale.h"
 
 #include "Stylesheet.h"
+#include "AndroidIntegration.h"
 
 //===========================================================
 
@@ -105,6 +106,7 @@ int main (int argc, char *argv[])
     //----------------------------------------------------------
     // Find application data files
     //----------------------------------------------------------
+    AndroidIntegration::prepareData();   // Android: unpack them from the APK
     foundAppData = Settings::findAppDataDir();
 
    //----------------------------------------------------------

@@ -18,8 +18,11 @@
 #include <QPainter>
 #include <QLayout>
 #include <QKeyEvent>
+// Qt has no print support on Android
+#ifndef Q_OS_ANDROID
 #include <QPrintDialog>
 #include <QPrinter>
+#endif
 #include <QDialog>
 
 #include <QToolBar>

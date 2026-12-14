@@ -46,8 +46,15 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 set(CMAKE_FIND_FRAMEWORK LAST)
 
 # Find the QtWidgets library
-find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Network PrintSupport Xml Core5Compat)
-link_libraries(Qt6::Widgets Qt6::Network Qt6::PrintSupport Qt6::Xml Qt6::Core5Compat)
+if(ANDROID)
+    # Qt has no print support on Android. The libraries below are found from
+    # the cache variables ci/android/build.sh passes (cross-compiled).
+    find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Network Xml Core5Compat)
+    link_libraries(Qt6::Widgets Qt6::Network Qt6::Xml Qt6::Core5Compat)
+else()
+    find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Network PrintSupport Xml Core5Compat)
+    link_libraries(Qt6::Widgets Qt6::Network Qt6::PrintSupport Qt6::Xml Qt6::Core5Compat)
+endif()
 
 find_library(LIBNOVA_LIBRARY
      NAMES "libnova.a" "libnova.so"

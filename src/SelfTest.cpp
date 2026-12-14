@@ -66,8 +66,12 @@ static const double kPoints[][2] = { {13.40, 52.52}, {2.35, 48.86}, {-3.70, 40.4
 
 static void log (const QString &msg)
 {
+#ifdef Q_OS_ANDROID
+    qInfo("selftest: %s", qPrintable(msg));    // stderr does not reach logcat
+#else
     fprintf(stderr, "selftest: %s\n", qPrintable(msg));
     fflush(stderr);
+#endif
 }
 
 static QJsonArray toArray (const QList<QByteArray> &list)

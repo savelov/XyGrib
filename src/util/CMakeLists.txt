@@ -6,6 +6,7 @@ SylkFile.h
 Util.h
 WaylandDialogs.h
 AppImageIntegration.h
+AndroidIntegration.h
 zuFile.h
 )
 
@@ -16,6 +17,7 @@ Settings.cpp
 Util.cpp
 WaylandDialogs.cpp
 AppImageIntegration.cpp
+AndroidIntegration.cpp
 zuFile.cpp
 )
 

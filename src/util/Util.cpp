@@ -36,6 +36,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QLibraryInfo>
 #include <QTranslator>
 #include "Version.h"
+#include "AndroidIntegration.h"
 
 
 //======================================================================
@@ -103,7 +104,9 @@ QString Util::getOpenFileName (QWidget *parent, const QString &caption,
 						0, QFileDialog::DontUseNativeDialog);
 		}
 	#endif
-	return QFileDialog::getOpenFileName (parent, caption, dir, filter);
+	// Android: a content:// address becomes a copy in the app's cache
+	return AndroidIntegration::localCopy(
+				QFileDialog::getOpenFileName (parent, caption, dir, filter));
 }
 //------------------------------------------------------------
 QString Util::getServerName ()

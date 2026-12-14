@@ -65,7 +65,9 @@ void SkewTWindow::createToolBar ()
     acPrint->setToolTip (tr("Print the diagram"));
 	acPrint->setIcon(QIcon(Util::pathImg("printer.png")));
 	connect(acPrint, SIGNAL(triggered()), this, SLOT(actionsCommonSlot()));
+#ifndef Q_OS_ANDROID   // no print support there: save the image instead
 	toolBar->addAction (acPrint);
+#endif
 	
     acSaveImage = new QAction (this);
     acSaveImage->setToolTip (tr("Save current image"));
@@ -198,6 +200,7 @@ void SkewTWindow::actionsCommonSlot ()
 		skewt->resetGraphic ();
 		cbConvBase->setEnabled (chkShowConv->isChecked());
 	}
+#ifndef Q_OS_ANDROID
 	else if (send == acPrint) {
 		QPrinter printer;
 		printer.setOutputFormat (QPrinter::PdfFormat);
@@ -222,6 +225,7 @@ void SkewTWindow::actionsCommonSlot ()
 			skewt->setPrinterRendering (false);
 		}
 	}
+#endif
 	else if (send == acSaveImage) {
 		QString filename = Util::getSetting("skewt_imageSaveFilename", "").toString();
 		filename = Util::getSaveFileName (this,

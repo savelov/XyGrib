@@ -129,7 +129,12 @@ ENDIF()
 
 qt6_wrap_cpp(xygrib_mocs ${XYGRIB_HDRS})
 
-add_executable(${CMAKE_PROJECT_NAME} WIN32 MACOSX_BUNDLE ${XYGRIB_SRCS} ${xygrib_mocs})
+if(ANDROID)
+    qt_add_executable(${CMAKE_PROJECT_NAME} ${XYGRIB_SRCS} ${xygrib_mocs})
+    include(${CMAKE_SOURCE_DIR}/ci/android/android.cmake)
+else()
+    add_executable(${CMAKE_PROJECT_NAME} WIN32 MACOSX_BUNDLE ${XYGRIB_SRCS} ${xygrib_mocs})
+endif()
 
 # Images the stylesheet needs, built into the program so they do not depend
 # on where the data directory is (a data directory from an older version
@@ -139,9 +144,11 @@ qt_add_resources(${CMAKE_PROJECT_NAME} "stylesheet_images"
     BASE "${CMAKE_SOURCE_DIR}/data/img"
     FILES "${CMAKE_SOURCE_DIR}/data/img/checkmark.png")
 
-install(TARGETS
-    ${CMAKE_PROJECT_NAME}
-    BUNDLE DESTINATION ${PREFIX_BIN} RUNTIME DESTINATION ${PREFIX_BIN} PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+if(NOT ANDROID)   # Android: the APK is the package (target "apk")
+    install(TARGETS
+        ${CMAKE_PROJECT_NAME}
+        BUNDLE DESTINATION ${PREFIX_BIN} RUNTIME DESTINATION ${PREFIX_BIN} PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+endif()
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/util)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/providers)
@@ -150,7 +157,11 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/GUI ${GUI_GENERATED_HEADERS})
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${AEC_INCLUDE_DIR})
 
-target_link_libraries(${CMAKE_PROJECT_NAME} g2clib gui util map ${LIBNOVA_LIBRARY} ${OPENJPEG_LIBRARIES} Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Xml Qt6::PrintSupport Qt6::Core5Compat ${BZIP2_LIBRARIES} ${ZLIB_LIBRARIES} ${PROJ_LIBRARIES} ${PNG_LIBRARIES})
+target_link_libraries(${CMAKE_PROJECT_NAME} g2clib gui util map ${LIBNOVA_LIBRARY} ${OPENJPEG_LIBRARIES} Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Xml Qt6::Core5Compat ${BZIP2_LIBRARIES} ${ZLIB_LIBRARIES} ${PROJ_LIBRARIES} ${PNG_LIBRARIES})
+
+if(NOT ANDROID)
+    target_link_libraries(${CMAKE_PROJECT_NAME} Qt6::PrintSupport)
+endif()
 
 # Sanitizers, part 2/2
 if ( CMAKE_VERSION VERSION_GREATER 3.4 )

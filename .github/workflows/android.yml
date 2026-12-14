@@ -1,0 +1,99 @@
+name: android
+
+# Proof of concept: XyGrib as an Android app (Qt 6 for Android).
+#  - arm64-v8a: the APK for phones and tablets (Samsung DeX), signed with
+#    the test key ci/android/poc-test-key.p12, so each build installs over
+#    the previous one. Not a release key.
+#  - x86_64: a debuggable build that runs the self-test in an Android
+#    emulator on the runner.
+# Build: ci/android/build.sh.
+
+on:
+  push:
+    branches: [android-poc]   # while the proof of concept is worked on
+  workflow_dispatch:
+  workflow_call:
+
+jobs:
+  apk:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { abi: arm64-v8a, qtarch: android_arm64_v8a, type: Release }
+          - { abi: x86_64,    qtarch: android_x86_64,    type: Debug }
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ninja-build >/dev/null
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Qt 6.12.1 for Android
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.12.1'
+          host: linux
+          target: android
+          arch: ${{ matrix.qtarch }}
+          modules: 'qt5compat'
+          autodesktop: true
+          cache: true
+
+      # the cross-compiled libraries take most of the build time
+      - uses: actions/cache@v4
+        with:
+          path: build-android/${{ matrix.abi }}/vcpkg
+          key: android-vcpkg-${{ matrix.abi }}-${{ hashFiles('ci/android/build.sh') }}
+
+      - name: Build the APK
+        env:
+          VCPKG_ROOT: ${{ env.VCPKG_INSTALLATION_ROOT }}
+          XYGRIB_ANDROID_BUILD_TYPE: ${{ matrix.type }}
+          XYGRIB_ANDROID_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          echo "NDK: $ANDROID_NDK_ROOT"
+          ANDROID_SDK_ROOT=$ANDROID_HOME ci/android/build.sh ${{ matrix.abi }} dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XyGrib-android-${{ matrix.abi }}
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  emulator:
+    needs: apk
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: XyGrib-android-x86_64
+          path: dist
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Self-test in the emulator (Android 15)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: ci/android/emulator-selftest.sh dist/XyGrib-android-x86_64.apk "$RUNNER_TEMP/selftest-android-x86_64"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-android-x86_64
+          path: ${{ runner.temp }}/selftest-android-x86_64
+          if-no-files-found: warn

@@ -11,6 +11,8 @@ name: extended
 #    26.04): no busy cursor at start, movable modal dialogs, typing in the
 #    save dialog, the dock icon;
 #  - Valgrind on aarch64;
+#  - the Android proof of concept (android.yml): APKs and the self-test in
+#    an emulator;
 #  - a comparison of all self-test reports (ci/extended/compare.py): same
 #    GRIB values, same meteotable, same map on every platform.
 #
@@ -19,7 +21,7 @@ name: extended
 
 on:
   push:
-    branches: ['**']
+    branches: ['**', '!android-poc']   # android.yml runs there by itself
   pull_request:
   workflow_dispatch:
 
@@ -40,6 +42,8 @@ jobs:
   fedora:
     uses: ./.github/workflows/fedora.yml
     with: { online: true }
+  android:
+    uses: ./.github/workflows/android.yml
 
   # The AppImage on other distributions than the build runner's, each with
   # only the desktop libraries an AppImage expects from the host. The
