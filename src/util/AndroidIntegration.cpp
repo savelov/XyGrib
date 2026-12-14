@@ -11,6 +11,9 @@
 #include <QtDebug>
 #include <QApplication>
 #include <QKeyEvent>
+#include <QElapsedTimer>
+#include <QMenu>
+#include <QMenuBar>
 #include <QMainWindow>
 #include <QPointer>
 #include <QTimer>
@@ -114,21 +117,39 @@ bool isExtraWindow (QWidget *w)
 
 class WindowHandling : public QObject
 {
+    QElapsedTimer popupHidden;
+    bool reopening = false;
 public:
     bool eventFilter (QObject *o, QEvent *e) override
     {
         if (!o->isWidgetType())
             return false;
         QWidget *w = static_cast<QWidget *>(o);
-        if (e->type() == QEvent::Show && w->isWindow() && w->windowType() == Qt::Popup) {
+        if (e->type() == QEvent::Hide && w->isWindow() && w->windowType() == Qt::Popup) {
+            popupHidden.start();
+        }
+        else if (e->type() == QEvent::Show && !reopening && qobject_cast<QMenu *>(w)
+                 && popupHidden.isValid() && popupHidden.elapsed() < 120) {
             // A menu opened while another one closes (moving along the menu
-            // bar) was shown but not drawn until the next input event.
-            QPointer<QWidget> pw(w);
-            for (int ms : {0, 50, 200})
-                QTimer::singleShot(ms, w, [pw]() {
-                    if (pw && pw->isVisible())
-                        pw->update();
+            // bar) is shown but never drawn: Android does not put up the new
+            // popup's surface. Reopening it a moment later works. (120 ms:
+            // below the 150 ms delay, so the reopening cannot trigger this.)
+            QMenu *menu = static_cast<QMenu *>(w);
+            QAction *act = menu->menuAction();
+            QWidget *main = mainWindow();
+            QMenuBar *bar = main ? main->findChild<QMenuBar *>() : nullptr;
+            if (bar && bar->actions().contains(act)) {
+                QPointer<QMenu> pm(menu);
+                QPointer<QMenuBar> pbar(bar);
+                QTimer::singleShot(0, menu, [pm]() { if (pm) pm->hide(); });
+                QTimer::singleShot(150, bar, [this, pbar, act]() {
+                    if (!pbar || !pbar->actions().contains(act))
+                        return;
+                    reopening = true;
+                    pbar->setActiveAction(act);
+                    reopening = false;
                 });
+            }
         }
         else if (e->type() == QEvent::Show && isExtraWindow(w) && !w->isModal()) {
             QPointer<QWidget> pw(w);
