@@ -31,8 +31,9 @@ adb logcat -c
 adb shell "am start -W -n $PKG/org.qtproject.qt.android.bindings.QtActivity \
     -e applicationArguments '-Ini:appLanguage=en -selftest:$FILES/selftest -selftest-grib:$FILES/test.grib2 $EXTRA'"
 
-# wait for the report (the data is unpacked on first start)
-for i in $(seq 300); do
+# wait for the report (the data is unpacked on first start; with
+# -selftest-online the downloads take minutes)
+for i in $(seq 600); do
     adb shell run-as $PKG test -f files/selftest/report.json && break
     sleep 2
 done
@@ -51,6 +52,14 @@ ls -la "$OUT"
 python3 - "$OUT/report.json" <<'EOF'
 import json, sys
 r = json.load(open(sys.argv[1]))
+env = r.get("environment", {})
+print("environment:", {k: v for k, v in env.items() if not isinstance(v, (dict, list))})
+print("TLS:", r.get("tls", {}).get("libraryVersion"), "supported:", r.get("tls", {}).get("supportsSsl"))
+g = r.get("grib", {})
+print("GRIB:", g.get("records"), "records, ok:", g.get("ok"), "| map:", r.get("render", {}).get("ok"),
+      "| meteotable:", r.get("meteotable", {}).get("ok"))
+for name, d in r.get("downloads", {}).items():
+    print(f"download {name}: ok={d.get('ok')} bytes={d.get('bytes')} seconds={d.get('seconds')} {d.get('error', '')}")
 f = r.get("failures", [])
 print("self-test:", "all checks passed" if not f else f"{len(f)} failed")
 for x in f:

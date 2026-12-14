@@ -99,7 +99,8 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: ci/android/emulator-selftest.sh dist/XyGrib-android-x86_64.apk "$RUNNER_TEMP/selftest-android-x86_64"
+          # online: the downloads go over https with the bundled OpenSSL
+          script: ci/android/emulator-selftest.sh dist/XyGrib-android-x86_64.apk "$RUNNER_TEMP/selftest-android-x86_64" -selftest-online
       - uses: actions/upload-artifact@v4
         if: always()
         with:
