@@ -55,7 +55,7 @@ adb shell input tap $EARTH; sleep 2; shot 2-earth-from-sea
 adb shell input tap $EARTH; sleep 2; shot 3-earth-closed
 adb shell input tap $EARTH; sleep 2; shot 4-earth-again
 adb logcat -d > "$OUT/logcat.txt"
-grep "selftest: menu" "$OUT/logcat.txt" | sed 's/.*selftest: //'
+grep -E "selftest: (menu|screen|font)" "$OUT/logcat.txt" | sed 's/.*selftest: //'
 
 python3 - "$OUT" <<'EOF'
 import re, sys

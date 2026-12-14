@@ -48,6 +48,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QWindow>
+#include <QLabel>
+#include <QMap>
+#include <QScreen>
+#include <QFontInfo>
 
 #include "MainWindow.h"
 #include "Terrain.h"
@@ -173,6 +177,21 @@ static void startMenuLog (MainWindow *win)
                 log("menu hidden: " + name);
             });
         }
+        // fonts as asked for and as resolved, per distinct label font
+        QScreen *sc = win->screen();
+        log(QString("screen: dpr=%1 logicalDpi=%2 physicalDpi=%3 size=%4x%5")
+                .arg(dpr).arg(sc->logicalDotsPerInchY()).arg(sc->physicalDotsPerInchY())
+                .arg(sc->geometry().width()).arg(sc->geometry().height()));
+        QMap<QString, int> fonts;
+        for (QLabel *lb : win->findChildren<QLabel *>()) {
+            const QFont f = lb->font();
+            const QFontInfo fi(f);
+            fonts[QString("asked '%1' %2pt %3px -> '%4' %5px")
+                    .arg(f.family()).arg(f.pointSizeF()).arg(f.pixelSize())
+                    .arg(fi.family()).arg(fi.pixelSize())]++;
+        }
+        for (auto it = fonts.begin(); it != fonts.end(); ++it)
+            log(QString("font: %1 labels: %2").arg(it.value()).arg(it.key()));
         log("menus ready");
     });
 }
