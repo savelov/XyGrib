@@ -97,7 +97,7 @@ void Font::initAppFonts ()
 	//-----------------------------------------------
 	// Application default font
 	initGlobalFont (FONT_Default);
-	qApp->setFont(GLOB_Font[FONT_Default]);
+	qApp->setFont(getFont(FONT_Default));
 
 	//-----------------------------------------------
 	// Other fonts

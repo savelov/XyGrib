@@ -450,18 +450,17 @@ void BoardPanel::updateLabelsSizes()
 	QFont fontAlt = Font::getFont(FONT_AltitudeLabel);
 	QFont fontAltTitle = Font::getFont(FONT_AltitudeLabelTitle);
 
-	// Font size: 80 % of general font size. Android gives the application
-	// font in pixels (pointSize() is -1 there): then 80 % of the pixel size.
-	const QFont appFont = qApp->font();
-	if (appFont.pointSize() > 0) {
-		int sz = (int)(0.8*(appFont.pointSize()+0.5));
-		fontAlt.setPointSize (sz);
-		fontAltTitle.setPointSize (sz);
-	}
-	else if (appFont.pixelSize() > 0) {
-		int px = qMax(6, qRound(0.8*appFont.pixelSize()));
-		fontAlt.setPixelSize (px);
-		fontAltTitle.setPixelSize (px);
+	// Font size: 80 % of XyGrib's general font size (the application font
+	// itself can be replaced by the platform's, e.g. Roboto in pixels on
+	// Android).
+	const double base = Font::getFont(FONT_Default).pointSizeF();
+	if (base > 0) {
+		double sz = (int)(0.8*(base+0.5));
+#ifdef Q_OS_ANDROID
+		sz = 0.8*base;          // base is already scaled (Font::getFont)
+#endif
+		fontAlt.setPointSizeF (sz);
+		fontAltTitle.setPointSizeF (sz);
 	}
 	
 	lbAltTitle.setFont (fontAltTitle);

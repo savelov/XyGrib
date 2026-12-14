@@ -32,7 +32,7 @@ FontSelector::FontSelector (FontCode code, const QString& txtlabel, QWidget *par
 	: QWidget(parent)
 {
 	this->code = code;
-	this->font = Font::getFont(code);
+	this->font = GLOB_Font[code];   // the stored size (Font::getFont scales it on Android)
 
 
 	QLabel *label = new QLabel(txtlabel+ " :");

@@ -120,7 +120,17 @@ public:
         if (!o->isWidgetType())
             return false;
         QWidget *w = static_cast<QWidget *>(o);
-        if (e->type() == QEvent::Show && isExtraWindow(w) && !w->isModal()) {
+        if (e->type() == QEvent::Show && w->isWindow() && w->windowType() == Qt::Popup) {
+            // A menu opened while another one closes (moving along the menu
+            // bar) was shown but not drawn until the next input event.
+            QPointer<QWidget> pw(w);
+            for (int ms : {0, 50, 200})
+                QTimer::singleShot(ms, w, [pw]() {
+                    if (pw && pw->isVisible())
+                        pw->update();
+                });
+        }
+        else if (e->type() == QEvent::Show && isExtraWindow(w) && !w->isModal()) {
             QPointer<QWidget> pw(w);
             QTimer::singleShot(0, w, [pw]() {
                 QWidget *main = mainWindow();

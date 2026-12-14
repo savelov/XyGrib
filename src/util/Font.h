@@ -66,7 +66,18 @@ class Font {
 
     public:
         static QFont getFont (int code) {
+#ifdef Q_OS_ANDROID
+            // Qt for Android counts 1 pt as 1 Android dp (72 DPI), the
+            // desktop 96 DPI: the same point sizes came out a quarter
+            // smaller than on the desktop and than Android's own 14 dp
+            // text. Scale them here; settings keep the desktop sizes.
+            QFont f = GLOB_Font [code];
+            if (f.pointSizeF() > 0)
+                f.setPointSizeF (f.pointSizeF() * 96.0 / 72.0);
+            return f;
+#else
             return GLOB_Font [code];
+#endif
         }
 
         static void loadAllFonts ();
