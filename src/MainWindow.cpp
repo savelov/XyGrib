@@ -35,6 +35,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QProcess>
 
 #include "MainWindow.h"
+#include "AndroidIntegration.h"
 #include "MeteoTable.h"
 #include "POI_Editor.h"
 #include "Font.h"
@@ -1033,8 +1034,11 @@ void MainWindow::setMenubarItems()
 }
 
 //-------------------------------------------------
-void MainWindow::openMeteoDataFile (const QString& fileName)
+void MainWindow::openMeteoDataFile (const QString& requestedName)
 {
+	// Android: a content:// address (save or open picker) becomes a copy
+	// in the app's cache; the readers use C stdio.
+	const QString fileName = AndroidIntegration::localCopy(requestedName);
 	QCursor oldcursor = cursor();
 	setCursor(Qt::WaitCursor);
 	FileDataType meteoFileType = DATATYPE_NONE;

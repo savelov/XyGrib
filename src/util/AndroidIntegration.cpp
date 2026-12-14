@@ -54,19 +54,38 @@ QString AndroidIntegration::localCopy (const QString &path)
 {
     if (!path.startsWith("content:"))
         return path;
-    // a readable name: the last part of the (percent-encoded) document id
-    QString name = QUrl::fromPercentEncoding(path.toUtf8());
-    name = name.section('/', -1).section(':', -1);
-    if (name.isEmpty())
-        name = "opened.grb";
+    // The name matters: zuFile picks bzip2/gzip from the extension. Qt gives
+    // the document's display name for content:// addresses; a provider may
+    // only have a number (downloads/document/3251).
+    QString name = QFileInfo(path).fileName();
+    if (name.isEmpty() || name.startsWith("content:"))
+        name = QUrl::fromPercentEncoding(path.toUtf8()).section('/', -1).section(':', -1);
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/opened";
     QDir().mkpath(dir);
-    const QString dst = dir + "/" + name;
+    QString dst = dir + "/" + (name.isEmpty() ? QString("opened") : name);
     QFile::remove(dst);
     if (!QFile::copy(path, dst)) {
         qWarning() << "Android: cannot copy" << path;
         return QString();
     }
+    // no usable extension: take it from the content
+    const QString suffix = QFileInfo(dst).suffix().toLower();
+    if (!QStringList({"grb", "grib", "grb2", "grib2", "bz2", "gz"}).contains(suffix)) {
+        QFile f(dst);
+        QByteArray head;
+        if (f.open(QIODevice::ReadOnly))
+            head = f.read(4);
+        f.close();
+        QString ext = ".grb";
+        if (head.startsWith("BZh"))
+            ext = ".grb.bz2";
+        else if (head.startsWith("\x1f\x8b"))
+            ext = ".grb.gz";
+        QFile::remove(dst + ext);
+        if (QFile::rename(dst, dst + ext))
+            dst += ext;
+    }
+    qInfo() << "Android: opened" << path << "as" << dst;
     return dst;
 }
 
