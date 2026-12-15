@@ -40,6 +40,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QTimeZone>
 #include <QTranslator>
 #include <QCheckBox>
+#include <QDialog>
 #include <QFileDialog>
 #include <QKeyEvent>
 #include <QLineEdit>
@@ -90,7 +91,7 @@ static QJsonArray toArray (const QList<QByteArray> &list)
 // Test modes from the command line
 static QString gSelfTestDir, gSelfTestGrib;
 static bool gSelfTestOnline = false, gCheckWaylandDialog = false, gCheckMenuKeys = false,
-            gLogMenus = false;
+            gLogMenus = false, gCheckDialogClose = false;
 
 bool SelfTest::parseOption (const QString &arg)
 {
@@ -106,6 +107,8 @@ bool SelfTest::parseOption (const QString &arg)
         gCheckMenuKeys = true;
     else if (arg == "-log-menus")
         gLogMenus = true;
+    else if (arg == "-check-dialog-close")
+        gCheckDialogClose = true;
     else
         return false;
     return true;
@@ -113,12 +116,14 @@ bool SelfTest::parseOption (const QString &arg)
 
 bool SelfTest::active ()
 {
-    return !gSelfTestDir.isEmpty() || gCheckWaylandDialog || gCheckMenuKeys || gLogMenus;
+    return !gSelfTestDir.isEmpty() || gCheckWaylandDialog || gCheckMenuKeys || gLogMenus
+        || gCheckDialogClose;
 }
 
 static void startMenuKeyCheck (MainWindow *win);
 static void startWaylandDialogCheck (MainWindow *win);
 static void startMenuLog (MainWindow *win);
+static void startDialogCloseCheck (MainWindow *win);
 
 void SelfTest::start (MainWindow *win)
 {
@@ -134,6 +139,8 @@ void SelfTest::start (MainWindow *win)
         startWaylandDialogCheck(win);
     if (gLogMenus)
         startMenuLog(win);
+    if (gCheckDialogClose)
+        startDialogCloseCheck(win);
 }
 
 //---------------------------------------------------------------------
@@ -193,6 +200,41 @@ static void startMenuLog (MainWindow *win)
         for (auto it = fonts.begin(); it != fonts.end(); ++it)
             log(QString("font: %1 labels: %2").arg(it.value()).arg(it.key()));
         log("menus ready");
+    });
+}
+
+//---------------------------------------------------------------------
+// -check-dialog-close: what a GRIB download does with its dialogs. A modal
+// dialog, a modal save dialog on top of it, then both close at once (the
+// download dialog goes away right after the file is saved). On GNOME a
+// window activation that is requested but never used leaves the busy
+// cursor on for 15 s (ci/extended/gnome/check.sh MODE=dialog-close
+// measures it). Quits 12 s after the dialogs closed.
+static void startDialogCloseCheck (MainWindow *win)
+{
+    QTimer::singleShot(2000, win, [win]() {
+        QDialog *outer = new QDialog(win);
+        outer->setWindowTitle("Download");
+        outer->resize(420, 300);
+        outer->setModal(true);
+        outer->show();
+        log("dialog-close: download dialog open");
+        QTimer::singleShot(2000, outer, [outer]() {
+            QFileDialog *save = new QFileDialog(outer, "Save GRIB file");
+            save->setOption(QFileDialog::DontUseNativeDialog);
+            save->setModal(true);
+            save->show();
+            log("dialog-close: save dialog open");
+            QTimer::singleShot(2000, save, [save, outer]() {
+                save->reject();     // closes it like a click on Save
+                outer->accept();
+                log("dialog-close: both closed");
+                QTimer::singleShot(12000, qApp, []() {
+                    log("dialog-close: done");
+                    QApplication::exit(0);
+                });
+            });
+        });
     });
 }
 
