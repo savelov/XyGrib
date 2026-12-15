@@ -4,6 +4,8 @@ Orthodromie.h
 Settings.h
 SylkFile.h
 Util.h
+WaylandDialogs.h
+AppImageIntegration.h
 zuFile.h
 )
 
@@ -12,10 +14,12 @@ Font.cpp
 Orthodromie.cpp
 Settings.cpp
 Util.cpp
+WaylandDialogs.cpp
+AppImageIntegration.cpp
 zuFile.cpp
 )
 
-qt6_wrap_cpp(util_mocs ${UTIL_SRCS} ${UTIL_HDRS})
+qt6_wrap_cpp(util_mocs ${UTIL_HDRS})
 
 add_library(util STATIC ${UTIL_SRCS} ${util_mocs})
 

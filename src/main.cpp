@@ -17,7 +17,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include <QApplication>
-#include <QTextCodec>
+#include <QDir>
+#include <QFile>
+#include <QStringList>
+#include <QTimer>
+#include <QWindow>
+#include "WaylandDialogs.h"
+#include "SelfTest.h"
+#include "AppImageIntegration.h"
+#include <QIcon>
 #include <QTranslator>
 #include <QTime>
 #include <QMessageBox>
@@ -34,9 +42,36 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "Stylesheet.h"
 
 //===========================================================
+
 int main (int argc, char *argv[])
 {
+    // Silence a harmless Qt Wayland warning that fires when several
+    // top-level surfaces compete for text-input focus.
+    if (qEnvironmentVariableIsEmpty("QT_LOGGING_RULES"))
+        qputenv("QT_LOGGING_RULES", "qt.qpa.wayland.textinput=false");
     QApplication app(argc, argv);
+    // Movable modal dialogs on Wayland (see WaylandDialogs.h)
+    WaylandDialogs::install();
+    // Lets GNOME/Wayland match the window to the desktop file so the
+    // dock uses the Icon= entry instead of the tiny window icon. In the
+    // AppImage the app id comes from the organisation domain instead
+    // (org.opengribs.XyGrib), matching the launcher AppImageIntegration
+    // writes; setting a desktop file name there was reported to make the
+    // portal registration fail ("Connection already associated with an
+    // application ID").
+    if (qEnvironmentVariableIsEmpty("APPIMAGE"))
+        app.setDesktopFileName("xygrib");
+    else
+        AppImageIntegration::run();
+    // Application-wide icon (sun, same as Windows/macOS). The window
+    // icon is set later; this covers the taskbar before the window exists.
+    {
+        QIcon appIcon;
+        appIcon.addFile(Util::pathImg("xyGrib_sun.png"));
+        appIcon.addFile(Util::pathImg("xyGrib_128.png"));
+        appIcon.addFile(Util::pathImg("xyGrib_256.png"));
+        app.setWindowIcon(appIcon);
+    }
 
     bool foundAppData;
 
@@ -47,12 +82,12 @@ int main (int argc, char *argv[])
     Util::setSetting("AppVersion", Version::getCompleteName());
 
 
-#ifdef Q_OS_MACX
-    if ( QSysInfo::MacintoshVersion > QSysInfo::MV_10_8 )
-    {   // fix Mac OS X 10.9 (mavericks) font issue
-        // https://bugreports.qt-project.org/browse/QTBUG-32789
-        QFont::insertSubstitution(".Lucida Grande UI", "Lucida Grande");
-    }
+#ifdef Q_OS_MACOS
+    // Qt6 dropped QSysInfo::MacintoshVersion / MV_10_*. The original
+    // check applied the Mavericks font workaround on macOS 10.9+.
+    // Qt6 only supports modern macOS, so always apply it.
+    // https://bugreports.qt-project.org/browse/QTBUG-32789
+    QFont::insertSubstitution(".Lucida Grande UI", "Lucida Grande");
     // fix the "currentPath bug" in Mac OS X 10.9 (mavericks) 
     QDir::setCurrent (QDir::cleanPath(QCoreApplication::applicationDirPath()+"/../../.."));
 #endif
@@ -119,6 +154,17 @@ int main (int argc, char *argv[])
 		{
 			shiftsWindow = true;
 		}
+		else if (str == "-exit")
+		{
+			// Quit as soon as the event loop starts. Used by the Valgrind
+			// CI job so it sees a full construct/destroy cycle.
+			QTimer::singleShot(0, &app, &QApplication::quit);
+		}
+		else if (SelfTest::parseOption(str))
+		{
+			// test modes for CI (see SelfTest.h); no file opened at start
+			openLatestGribFile = false;
+		}
     }
 
     QString lang = Util::getSetting("appLanguage", "").toString();
@@ -137,70 +183,70 @@ int main (int argc, char *argv[])
     //-----------------------------------------------
     if (lang == "fr") {
         QLocale::setDefault(QLocale("fr_FR"));
-        trSystem.load( QString("qt_fr"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+        Util::loadQtTranslation(trSystem, "fr");
         trXygrib.load( Util::pathTr(lang));
         QApplication::installTranslator(&trXygrib);
         QApplication::installTranslator(&trSystem);
     }
     else if (lang == "fi") {
         QLocale::setDefault(QLocale("fi_FI"));
-        trSystem.load( QString("qt_fi"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+        Util::loadQtTranslation(trSystem, "fi");
         trXygrib.load( Util::pathTr(lang));
         QApplication::installTranslator(&trXygrib);
         QApplication::installTranslator(&trSystem);
     }
     else if (lang == "de") {
         QLocale::setDefault(QLocale("de_DE"));
-        trSystem.load( QString("qt_de"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+        Util::loadQtTranslation(trSystem, "de");
         trXygrib.load( Util::pathTr(lang));
         QApplication::installTranslator(&trXygrib);
         QApplication::installTranslator(&trSystem);
     }
     else if (lang == "ru") {
         QLocale::setDefault(QLocale("ru_RU"));
-        trSystem.load( QString("qt_ru"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+        Util::loadQtTranslation(trSystem, "ru");
         trXygrib.load( Util::pathTr(lang));
         QApplication::installTranslator(&trXygrib);
         QApplication::installTranslator(&trSystem);
     }
     else if (lang == "pl") {
         QLocale::setDefault(QLocale("pl_PL"));
-        trSystem.load( QString("qt_pl"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+        Util::loadQtTranslation(trSystem, "pl");
         trXygrib.load( Util::pathTr(lang));
         QApplication::installTranslator(&trXygrib);
         QApplication::installTranslator(&trSystem);
     }
     else if (lang == "pt") {
         QLocale::setDefault(QLocale("pt_PT"));
-        trSystem.load( QString("qt_pt"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+        Util::loadQtTranslation(trSystem, "pt");
         trXygrib.load( Util::pathTr(lang));
         QApplication::installTranslator(&trXygrib);
         QApplication::installTranslator(&trSystem);
     }
     else if (lang == "es") {
         QLocale::setDefault(QLocale("es_ES"));
-        trSystem.load( QString("qt_es"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+        Util::loadQtTranslation(trSystem, "es");
         trXygrib.load( Util::pathTr(lang));
         QApplication::installTranslator(&trXygrib);
         QApplication::installTranslator(&trSystem);
     }
     else if (lang == "it") {
         QLocale::setDefault(QLocale("it_IT"));
-        trSystem.load( QString("qt_it"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+        Util::loadQtTranslation(trSystem, "it");
         trXygrib.load( Util::pathTr(lang));
         QApplication::installTranslator(&trXygrib);
         QApplication::installTranslator(&trSystem);
     }
     else if (lang == "nl") {
         QLocale::setDefault(QLocale("nl_NL"));
-        trSystem.load( QString("qt_nl"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+        Util::loadQtTranslation(trSystem, "nl");
         trXygrib.load( Util::pathTr(lang));
         QApplication::installTranslator(&trXygrib);
         QApplication::installTranslator(&trSystem);
     }
     else if (lang == "cz") {
         QLocale::setDefault(QLocale("cz_CZ"));
-        trSystem.load( QString("qt_cz"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+        Util::loadQtTranslation(trSystem, "cz");
         trXygrib.load( Util::pathTr(lang));
         QApplication::installTranslator(&trXygrib);
         QApplication::installTranslator(&trSystem);
@@ -208,28 +254,28 @@ int main (int argc, char *argv[])
     // A. Degwerth [Cassidian] added Arabic language support
     else if (lang == "ar") {
         QLocale::setDefault(QLocale("ar_AR"));
-        trSystem.load( QString("qt_ar"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+        Util::loadQtTranslation(trSystem, "ar");
         trXygrib.load( Util::pathTr(lang));
         QApplication::installTranslator(&trXygrib);
         QApplication::installTranslator(&trSystem);
     }
     else if (lang == "gr") {
         QLocale::setDefault(QLocale("gr_GR"));
-        trSystem.load( QString("qt_gr"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+        Util::loadQtTranslation(trSystem, "gr");
         trXygrib.load( Util::pathTr(lang));
         QApplication::installTranslator(&trXygrib);
         QApplication::installTranslator(&trSystem);
     }
     else if (lang == "he") {
         QLocale::setDefault(QLocale("he_IL"));
-        trSystem.load( QString("qt_he"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+        Util::loadQtTranslation(trSystem, "he");
         trXygrib.load( Util::pathTr(lang));
         QApplication::installTranslator(&trXygrib);
         QApplication::installTranslator(&trSystem);
     }
     else if (lang == "cn") {
         QLocale::setDefault(QLocale("zh_CN"));
-        trSystem.load( QString("qt_cn"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+        Util::loadQtTranslation(trSystem, "cn");
         trXygrib.load( Util::pathTr(lang));
         QApplication::installTranslator(&trXygrib);
         QApplication::installTranslator(&trSystem);
@@ -277,8 +323,14 @@ int main (int argc, char *argv[])
 	//---------------------
     // dark skin?
     if (Util::getSetting("showDarkSkin", true).toBool()){
+        // As in the Qt 5 version: menus for the whole application, the rest
+        // for the main window and its children (dialogs keep the main window
+        // as parent). On the application it would also restyle every QLabel
+        // (a QFrame) in the meteotable cells with the grey background.
+        QString sheet = styleSheetDef;
+        sheet.replace("%CHECKMARK%", ":/img/checkmark.png");    // built in
         app.setStyleSheet(menuStyleSheetDef);
-        win->setStyleSheet(styleSheetDef);
+        win->setStyleSheet(sheet);
     }
     win->show();
     //-------------------------------------------------------------------
@@ -320,8 +372,14 @@ int main (int argc, char *argv[])
     }
 
 
-    // check for new versions
-    win->checkUpdates();
+    // -selftest / -check-* modes (CI), see SelfTest.h
+    SelfTest::start(win);
+
+    // Check for a new version once the window is up and idle (the lookup
+    // runs off the main thread, see MainWindow::slotCheckForUpdates).
+    // (not in the self-test: a "new version" message box would wait for a click)
+    if (!SelfTest::active())
+        QTimer::singleShot(1500, win, [win]() { win->checkUpdates(); });
 
     return QApplication::exec();
 }

@@ -28,8 +28,11 @@ jobs:
   windows:
     uses: ./.github/workflows/windows.yml
 
+  fedora:
+    uses: ./.github/workflows/fedora.yml
+
   publish:
-    needs: [linux, macos, windows]
+    needs: [linux, macos, windows, fedora]
     runs-on: ubuntu-latest
     steps:
       # A called workflow shares the run, so every package the jobs uploaded
@@ -46,13 +49,15 @@ jobs:
         run: |
           set -e
           mkdir -p release
-          find artifacts -type f \( -name '*.AppImage' -o -name '*.dmg' -o -name '*.zip' \) \
+          find artifacts -path '*/XyGrib-*' -type f \( -name '*.AppImage' -o -name '*.dmg' -o -name '*.zip' -o -name '*.rpm' \) \
                -exec cp {} release/ \;
           ls -l release
-          [ "$(ls release | wc -l)" -eq 5 ] || { echo "expected 5 packages"; exit 1; }
+          [ "$(ls release | wc -l)" -eq 6 ] || { echo "expected 6 packages"; exit 1; }
           # a re-run for the same tag replaces the files
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release/* --clobber
           else
-            gh release create "$TAG" release/* --title "XyGrib $TAG" --generate-notes
+            # v1.4.0-beta1, v1.4.0-rc1, ...: a pre-release, never shown as "Latest"
+            case "$TAG" in *-*) PRE=--prerelease ;; *) PRE= ;; esac
+            gh release create "$TAG" release/* --title "XyGrib $TAG" --generate-notes $PRE
           fi

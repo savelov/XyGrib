@@ -114,6 +114,7 @@ MapDrawer.cpp
 MenuBar.cpp
 Metar.cpp
 MeteoTable.cpp
+SelfTest.cpp
 MeteoTableWidget.cpp
 MeteotableOptionsDialog.cpp
 SkewT.cpp
@@ -126,9 +127,17 @@ IF(WIN32)
   SET(XYGRIB_SRCS ${XYGRIB_SRCS} ../data/img/resource.rc)
 ENDIF()
 
-qt6_wrap_cpp(xygrib_mocs ${XYGRIB_SRCS} ${XYGRIB_HDRS})
+qt6_wrap_cpp(xygrib_mocs ${XYGRIB_HDRS})
 
 add_executable(${CMAKE_PROJECT_NAME} WIN32 MACOSX_BUNDLE ${XYGRIB_SRCS} ${xygrib_mocs})
+
+# Images the stylesheet needs, built into the program so they do not depend
+# on where the data directory is (a data directory from an older version
+# would leave the checkboxes without a checkmark).
+qt_add_resources(${CMAKE_PROJECT_NAME} "stylesheet_images"
+    PREFIX "/img"
+    BASE "${CMAKE_SOURCE_DIR}/data/img"
+    FILES "${CMAKE_SOURCE_DIR}/data/img/checkmark.png")
 
 install(TARGETS
     ${CMAKE_PROJECT_NAME}

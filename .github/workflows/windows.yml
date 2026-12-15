@@ -6,15 +6,14 @@ name: windows
 # Packaging: ci/windows-bundle.sh.
 
 on:
-  push:
-    branches: ['**']      # tags go through release.yml, which calls this
-  pull_request:
+  # pushes and pull requests go through ci.yml, tags through release.yml
   workflow_dispatch:
   workflow_call:
-
-concurrency:
-  group: windows-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+    inputs:
+      online:
+        description: 'Self-test downloads from GFS, ICON and ECMWF too'
+        type: boolean
+        default: false
 
 jobs:
   msys2:
@@ -45,7 +44,7 @@ jobs:
           update: ${{ matrix.arch == 'x64' }}
           install: ${{ matrix.arch == 'x64' && 'zip' || '' }}
           pacboy: >-
-            ${{ matrix.arch == 'x64' && 'cc:p cmake:p ninja:p qt5-base:p proj:p libnova:p
+            ${{ matrix.arch == 'x64' && 'cc:p cmake:p ninja:p qt6-base:p qt6-5compat:p qt6-translations:p proj:p libnova:p
             openjpeg2:p libpng:p zlib:p bzip2:p libaec:p' || '' }}
 
       # New msys2-keyring with database signatures not enforced for this one
@@ -63,7 +62,7 @@ jobs:
           pacman-key --populate msys2
           pacman -Syy --noconfirm
           pkgs=""
-          for p in cc cmake ninja qt5-base proj libnova openjpeg2 libpng zlib bzip2 libaec; do
+          for p in cc cmake ninja qt6-base qt6-5compat qt6-translations proj libnova openjpeg2 libpng zlib bzip2 libaec; do
             pkgs="$pkgs ${MINGW_PACKAGE_PREFIX}-$p"
           done
           pacman -S --needed --noconfirm zip $pkgs
@@ -77,7 +76,6 @@ jobs:
           P=$MINGW_PREFIX
           lib() { for f in "$@"; do [ -f "$P/lib/$f" ] && { echo "$P/lib/$f"; return; }; done; echo "missing: $*" >&2; exit 1; }
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGEN_TRANSLATIONS=OFF \
-            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DPROJ_LIBRARIES="$(lib libproj.dll.a)"       -DPROJ_INCLUDE_DIRS="$P/include" \
             -DBZIP2_LIBRARIES="$(lib libbz2.dll.a)"       -DBZIP2_INCLUDE_DIR="$P/include" \
             -DZLIB_LIBRARIES="$(lib libz.dll.a)"          -DZLIB_INCLUDE_DIR="$P/include" \
@@ -90,45 +88,38 @@ jobs:
       - name: Bundle into a zip
         run: ci/windows-bundle.sh build dist ${{ matrix.arch }}
 
-      # Start it from a PATH that has only Windows itself, so a DLL that was
-      # not bundled makes it fail here, not on the user's PC. Then check that
-      # it found the data folder next to the exe.
-      - name: Smoke test
+      # The same checks as on Linux and macOS (src/SelfTest.h), from a PATH
+      # with only Windows itself, so a DLL that was not bundled fails here
+      # and not on the user's PC, and from another folder, so the data must
+      # come from the zip.
+      - name: Self-test
+        timeout-minutes: 20
         shell: pwsh
         run: |
           $dir = Get-ChildItem dist -Directory | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP "selftest-windows-${{ matrix.arch }}"
+          $grib = Join-Path $PWD "ci\selftest\test.grib2"
+          # only Windows' own folders on PATH: the zip must carry every DLL
           $env:PATH = "C:\Windows\System32;C:\Windows"
-          # working directory: not the checkout, which has a data\ of its own
-          $p = Start-Process -FilePath "$($dir.FullName)\XyGrib.exe" -ArgumentList "-Ini:appLanguage=en" `
-                             -WorkingDirectory $env:RUNNER_TEMP -PassThru
-          Start-Sleep -Seconds 25
-          if ($p.HasExited) { throw "XyGrib exited early with code $($p.ExitCode)" }
-          Stop-Process -Id $p.Id -Force
-          # settings: QStandardPaths::ConfigLocation = %LOCALAPPDATA%[\XyGrib]\xygrib.ini
-          $hit = Get-ChildItem -Path $env:LOCALAPPDATA -Filter xygrib.ini -Recurse -Depth 2 -File -ErrorAction SilentlyContinue |
-                 Select-String -Pattern "appDataDir=" -SimpleMatch | Select-Object -First 1
-          if (-not $hit) { throw "no appDataDir in xygrib.ini: data folder not found" }
-          Write-Host "OK: started and found its data: $($hit.Line)"
+          $a = @("-Ini:appLanguage=en", "`"-selftest:$out`"", "`"-selftest-grib:$grib`"")
+          if ("${{ inputs.online }}" -eq "true") { $a += "-selftest-online" }
+          $p = Start-Process -FilePath "$($dir.FullName)\XyGrib.exe" -ArgumentList $a `
+                 -WorkingDirectory $env:RUNNER_TEMP -PassThru
+          $null = $p.Handle    # keeps the exit code readable after exit
+          if (-not $p.WaitForExit(1000 * 1000)) { Stop-Process -Id $p.Id -Force; throw "timed out" }
+          "SELFTEST_DIR=$out" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if (Test-Path "$out\report.json") {
+            (Get-Content "$out\report.json" -Raw | ConvertFrom-Json).failures | ForEach-Object { Write-Host "FAIL $_" }
+          } else { throw "no report.json" }
+          if ($p.ExitCode -ne 0) { throw "self-test failed (exit code $($p.ExitCode))" }
+          Write-Host "all checks passed"
 
-      # HTTPS from inside the bundle (XyGrib downloads GRIBs over https):
-      # a small Qt program next to XyGrib.exe, same PATH as above.
-      - name: Build the HTTPS check
-        run: |
-          cmake -S ci/ssltest -B ssltest-build -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-          cmake --build ssltest-build
-          cp ssltest-build/ssltest.exe "$(ls -d dist/*/ | head -1)"
-
-      - name: HTTPS check
-        shell: pwsh
-        run: |
-          $dir = Get-ChildItem dist -Directory | Select-Object -First 1
-          $env:PATH = "C:\Windows\System32;C:\Windows"
-          Push-Location $dir.FullName
-          & .\ssltest.exe
-          $rc = $LASTEXITCODE
-          Pop-Location
-          Remove-Item "$($dir.FullName)\ssltest.exe"
-          if ($rc -ne 0) { throw "HTTPS check failed ($rc)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-windows-${{ matrix.arch }}
+          path: ${{ env.SELFTEST_DIR }}
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:

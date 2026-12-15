@@ -118,6 +118,8 @@ void MapDrawer::initGraphicsParameters()
 
 	colorMapSmooth = Util::getSetting("colorMapSmooth", true).toBool();
     showWindArrows = Util::getSetting("showWindArrows", true).toBool();
+    // Was uninitialized; Terrain::setWaveArrowsType read it before any write.
+    showWaveArrowsType = Util::getSetting("waveArrowsType", GRB_TYPE_NOT_DEFINED).toInt();
     showBarbules  = Util::getSetting("showBarbules", true).toBool();
 
     showCurrentArrows  = Util::getSetting("showCurrentArrows", true).toBool();

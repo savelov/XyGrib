@@ -1,5 +1,5 @@
 
-#include <QRegExp>
+#include <QRegularExpression>
 #include "SkewT.h"
 
 //------------------------------------------------------
@@ -116,9 +116,10 @@ void SkewT::setConvectiveBase (const QString& cbase)
 	}
 	else if (cbase.startsWith ("surface-")) 
 	{ // format "surface-50"
-		QRegExp reg ("surface-(\\d+)");
-		if (reg.indexIn (cbase) != -1) {
-			p2 = reg.cap(1);
+		QRegularExpression reg ("surface-(\\d+)");
+		QRegularExpressionMatch match = reg.match(cbase);
+		if (match.hasMatch()) {
+			p2 = match.captured(1);
 			hmax = surfaceHpa;
 			hmin = surfaceHpa - p2.toDouble (&ok);
 			if (ok) {
@@ -129,10 +130,11 @@ void SkewT::setConvectiveBase (const QString& cbase)
 		}
 	}
 	else { // format "1000-950"
-		QRegExp reg ("(\\d+)-(\\d+)");
-		if (reg.indexIn (cbase) != -1) {
-			p1 = reg.cap(1);
-			p2 = reg.cap(2);
+		QRegularExpression reg ("(\\d+)-(\\d+)");
+		QRegularExpressionMatch match = reg.match(cbase);
+		if (match.hasMatch()) {
+			p1 = match.captured(1);
+			p2 = match.captured(2);
 			hmax = p1.toDouble (&ok);
 			if (ok) {
 				hmin = p2.toDouble (&ok);

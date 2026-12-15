@@ -1,0 +1,273 @@
+name: extended
+
+# The fork's full test set, on top of what ci.yml does (ci.yml is the one
+# that goes upstream; this file and ci/extended/ stay in savelov/XyGrib):
+#
+#  - every platform's self-test with real downloads (GFS, ICON-EU, ICON,
+#    ECMWF), so it depends on those servers answering;
+#  - the AppImage on other distributions (Fedora with OpenSSL 4 only,
+#    Ubuntu 26.04, Debian 13), under Wayland and X11;
+#  - GNOME Shell in a headless session (GNOME 46 and the one of Ubuntu
+#    26.04): no busy cursor at start, movable modal dialogs, typing in the
+#    save dialog, the dock icon;
+#  - Valgrind on aarch64;
+#  - a comparison of all self-test reports (ci/extended/compare.py): same
+#    GRIB values, same meteotable, same map on every platform.
+#
+# The fork's ci.yml runs on the same pushes; it can be switched off in
+# the fork (Actions > ci > Disable workflow), this covers it.
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: extended-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    uses: ./.github/workflows/linux.yml
+    with: { online: true }
+  windows:
+    uses: ./.github/workflows/windows.yml
+    with: { online: true }
+  macos:
+    uses: ./.github/workflows/macos.yml
+    with: { online: true }
+  fedora:
+    uses: ./.github/workflows/fedora.yml
+    with: { online: true }
+
+  # The AppImage on other distributions than the build runner's, each with
+  # only the desktop libraries an AppImage expects from the host. The
+  # downloads go over https, so this also checks TLS with the bundled
+  # OpenSSL 3 pair on an OpenSSL 4 system (Fedora).
+  appimage-on-distros:
+    needs: linux
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['fedora:latest', 'ubuntu:26.04', 'debian:13']
+        mode: [wayland, x11]
+    steps:
+      - name: Desktop libraries an AppImage expects from the host
+        run: |
+          case "${{ matrix.image }}" in
+            fedora*)
+              dnf -y -q install git weston xorg-x11-server-Xvfb dejavu-sans-fonts mesa-dri-drivers \
+                  mesa-libGL mesa-libEGL libglvnd-opengl fontconfig ca-certificates \
+                  libxkbcommon libxkbcommon-x11 xcb-util-cursor xcb-util-wm xcb-util-image \
+                  xcb-util-keysyms xcb-util-renderutil libX11-xcb libSM libICE procps-ng >/dev/null ;;
+            *)
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+                  git weston xvfb fonts-dejavu-core libgl1 libegl1 libopengl0 libfontconfig1 \
+                  ca-certificates libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+                  libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libx11-xcb1 \
+                  libsm6 libice6 libglib2.0-0t64 libcom-err2 libgpg-error0 procps >/dev/null ;;
+          esac
+          . /etc/os-release; echo "== $PRETTY_NAME"; openssl version 2>/dev/null || true
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: XyGrib-linux-x86_64
+          path: appimage
+      - name: Self-test (${{ matrix.mode }})
+        timeout-minutes: 25
+        run: |
+          chmod +x appimage/*.AppImage
+          distro=$(echo "${{ matrix.image }}" | sed 's/:latest//; s/[:.]//g')
+          name=selftest-appimage-on-$distro${{ matrix.mode == 'x11' && '-x11' || '' }}
+          echo "NAME=$name" >> "$GITHUB_ENV"
+          ci/selftest/run-linux.sh "$(realpath appimage/*.AppImage)" "$RUNNER_TEMP/$name" \
+              ${{ matrix.mode }} -selftest-online
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ runner.temp }}/${{ env.NAME }}
+          if-no-files-found: warn
+
+  gnome:
+    needs: linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: XyGrib-linux-x86_64
+          path: dist
+      - run: |
+          chmod +x dist/*.AppImage
+          sudo apt-get update -qq
+
+      # Modal dialogs on Wayland (src/util/WaylandDialogs.h) under a plain
+      # Weston: a transient child of the main window, but not modal for the
+      # compositor; XyGrib blocks input to the main window itself.
+      - name: Wayland dialog check
+        run: |
+          set -e
+          # the desktop libraries an AppImage leaves to the host
+          sudo apt-get install -y -qq --no-install-recommends weston libopengl0 libegl1 libgl1 \
+              libxkbcommon0 libfontconfig1 >/dev/null
+          export HOME=$(mktemp -d) APPIMAGE_EXTRACT_AND_RUN=1
+          export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share \
+                 XDG_CACHE_HOME=$HOME/.cache
+          export XDG_RUNTIME_DIR=$(mktemp -d) && chmod 700 "$XDG_RUNTIME_DIR"
+          weston --backend=headless-backend.so --socket=wl-ci --idle-time=0 &
+          for i in $(seq 20); do [ -S "$XDG_RUNTIME_DIR/wl-ci" ] && break; sleep 0.5; done
+          export WAYLAND_DISPLAY=wl-ci
+          unset DISPLAY QT_QPA_PLATFORM
+          app=$(realpath dist/*.AppImage)
+          cd "$(mktemp -d)"
+          timeout 20 "$app" -Ini:appLanguage=en -check-wayland-dialog > dlg.log 2>&1 || true
+          cat dlg.log
+          kill %1 || true
+          grep -q "^wayland-save-check: .*: OK$" dlg.log \
+            || { echo "Typing a file name in the save dialog failed"; exit 1; }
+          grep -q "^wayland-dialog-check: .*: OK$" dlg.log \
+            || { echo "Wayland modal dialog check failed"; exit 1; }
+
+      # Launch the AppImage from a real (headless) GNOME Shell, as the dock
+      # does: GNOME must end the launch (busy cursor) once the window is up,
+      # and must let the user move a modal dialog.
+      - name: GNOME 46 (Ubuntu 24.04)
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends gnome-shell dbus-user-session >/dev/null
+          C=ci/extended/gnome/check.sh
+          $C dist/*.AppImage 40
+          MODE=dialog $C dist/*.AppImage 25
+          # dialogs closed as after a GRIB download: no busy cursor afterwards
+          MODE=dialog-close $C dist/*.AppImage 30
+          # control: with GNOME's own modal handling the dialog is attached
+          MODE=dialog-native $C dist/*.AppImage 25
+          MODE=icon $C dist/*.AppImage 20 || true
+          MODE=menu-keys $C dist/*.AppImage 25 || true
+
+      # GNOME 47 and later attach modal dialogs announced with xdg_dialog_v1
+      # (GNOME 46 does not know that protocol, so there the control cannot fail).
+      - name: GNOME of Ubuntu 26.04
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w ubuntu:26.04 bash -c '
+            set -e
+            apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+              gnome-shell dbus-user-session dbus-daemon libfuse2t64 python3-dbusmock \
+              libopengl0 libgl1 libegl1 libfontconfig1 libxkbcommon0 >/dev/null
+            gnome-shell --version
+            mkdir -p /run/dbus && dbus-daemon --system --fork
+            # GNOME 50 needs logind; a container has no systemd, so mock it
+            python3 -m dbusmock --system --template logind >/tmp/logind.log 2>&1 &
+            for i in $(seq 50); do
+              gdbus introspect --system --dest org.freedesktop.login1 \
+                --object-path /org/freedesktop/login1 >/dev/null 2>&1 && break
+              sleep 0.2
+            done
+            C=ci/extended/gnome/check.sh
+            $C dist/*.AppImage 40
+            MODE=dialog $C dist/*.AppImage 25
+            MODE=dialog-close $C dist/*.AppImage 30
+            MODE=dialog-native $C dist/*.AppImage 25
+            MODE=icon $C dist/*.AppImage 20 || true
+            MODE=menu-keys $C dist/*.AppImage 25 || true'
+
+  # Start and quit under Valgrind on native Wayland (an exit crash was
+  # reported there), on aarch64 where plain char is unsigned.
+  valgrind:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build libproj-dev libnova-dev libopenjp2-7-dev \
+            libpng-dev libbz2-dev zlib1g-dev libaec-dev valgrind weston
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.12.1'
+          modules: 'qt5compat'
+          cache: true
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGEN_TRANSLATIONS=OFF \
+            -DCMAKE_C_FLAGS=-fsigned-char -DCMAKE_CXX_FLAGS=-fsigned-char
+          cmake --build build
+      - name: Valgrind
+        run: |
+          export HOME=$(mktemp -d)
+          export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share \
+                 XDG_CACHE_HOME=$HOME/.cache
+          export XDG_RUNTIME_DIR=$(mktemp -d) && chmod 700 "$XDG_RUNTIME_DIR"
+          weston --backend=headless-backend.so --socket=wl-vg --idle-time=0 &
+          for i in $(seq 20); do [ -S "$XDG_RUNTIME_DIR/wl-vg" ] && break; sleep 0.5; done
+          export WAYLAND_DISPLAY=wl-vg QT_QPA_PLATFORM=wayland
+          # -exit quits as soon as the event loop starts
+          valgrind --leak-check=full --show-leak-kinds=definite,indirect \
+            --track-origins=yes --log-file="$HOME/valgrind.log" \
+            "$GITHUB_WORKSPACE/build/src/XyGrib" -Ini:appLanguage=en -exit \
+            > "$HOME/run.log" 2>&1 || true
+          kill %1 || true
+          cat "$HOME/valgrind.log"
+          # Only an invalid read/write/free fails the job: the "definitely
+          # lost" records are fontconfig (Font::loadAllFonts), and the Wayland
+          # client stack overflows under Valgrind (a Valgrind artefact).
+          if grep -qE "Invalid (read|write|free) of size" "$HOME/valgrind.log"; then
+            grep -E -A 12 "Invalid (read|write|free) of size" "$HOME/valgrind.log" | head -60
+            exit 1
+          fi
+          echo "Valgrind: no invalid access"
+
+  compare:
+    needs: [linux, windows, macos, fedora, appimage-on-distros]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write     # the selftest-results branch
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: selftest-*
+          path: reports
+      - name: Compare the platforms
+        run: |
+          pip install --quiet --break-system-packages numpy pillow
+          python3 ci/extended/compare.py reports comparison
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: comparison
+          path: comparison
+
+      # The images, also as a branch of the repository (one commit, replaced
+      # every run): artifacts can only be downloaded as zip files, this can
+      # be looked at on GitHub directly. Off unless the repository variable
+      # PUBLISH_SELFTEST_RESULTS is "true" (Settings > Secrets and variables >
+      # Actions > Variables).
+      - name: Publish the images to the selftest-results branch
+        if: ${{ always() && github.event_name == 'push' && vars.PUBLISH_SELFTEST_RESULTS == 'true' }}
+        env:
+          BRANCH: selftest-results/${{ github.ref_name }}
+        run: |
+          set -e
+          mkdir -p site
+          for d in reports/selftest-*; do
+            p=${d#reports/selftest-}
+            mkdir -p "site/$p"
+            cp "$d"/*.png "$d"/report.json "$d"/*.log "site/$p/" 2>/dev/null || true
+          done
+          cp comparison/* site/ 2>/dev/null || true
+          cd site
+          git init -q -b "$BRANCH"
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "self-test results for ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "HEAD:refs/heads/$BRANCH"
+          echo "Images: https://github.com/${{ github.repository }}/tree/$BRANCH"

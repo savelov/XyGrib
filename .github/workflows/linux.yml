@@ -7,23 +7,26 @@ name: linux
 # Packaging: ci/linux-appimage.sh.
 
 on:
-  push:
-    branches: ['**']      # tags go through release.yml, which calls this
-  pull_request:
+  # pushes and pull requests go through ci.yml, tags through release.yml
   workflow_dispatch:
   workflow_call:
-
-concurrency:
-  group: linux-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+    inputs:
+      online:
+        description: 'Self-test downloads from GFS, ICON and ECMWF too'
+        type: boolean
+        default: false
 
 jobs:
   appimage:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        include:
+          - { runner: ubuntu-24.04,     arch: x86_64 }
+          - { runner: ubuntu-24.04-arm, arch: aarch64 }
     runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
 
     steps:
       - uses: actions/checkout@v4
@@ -31,10 +34,19 @@ jobs:
       - name: Install the build dependencies
         run: |
           sudo apt-get update -qq
+          # Qt itself comes next, from the official binaries (Ubuntu 24.04
+          # has Qt 6.4), the same version as on Windows and macOS.
           sudo apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build qtbase5-dev \
+            build-essential cmake ninja-build python3-pip \
             libproj-dev libnova-dev libopenjp2-7-dev libpng-dev libbz2-dev \
-            zlib1g-dev libaec-dev xvfb xauth file
+            zlib1g-dev libaec-dev file weston xvfb xauth
+
+      - name: Install Qt 6.12.1
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.12.1'
+          modules: 'qt5compat'
+          cache: true
 
       # On ARM64 Linux a plain char is unsigned; on x86 (and on ARM64 macOS
       # and Windows) it is signed. The GRIB readers are old byte-level code
@@ -42,56 +54,46 @@ jobs:
       - name: Build
         run: |
           FLAGS=""
-          [ "$(uname -m)" = aarch64 ] && FLAGS="-fsigned-char"
+          [ "$ARCH" = aarch64 ] && FLAGS="-fsigned-char"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGEN_TRANSLATIONS=OFF \
-            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_C_FLAGS="$FLAGS" -DCMAKE_CXX_FLAGS="$FLAGS"
           cmake --build build
 
       - name: Package the AppImage
-        run: ci/linux-appimage.sh build dist
+        run: QMAKE=$(command -v qmake) ci/linux-appimage.sh build dist
 
-      # Does it start, and does it find its maps? A clean HOME and an empty
-      # working directory, so the data can only come from inside the AppImage.
-      - name: Smoke test
+      # The same checks as on Windows and macOS (src/SelfTest.h), under
+      # Wayland and under X11, from a clean home folder: data, translations,
+      # TLS, the test GRIB file, the map and the meteotable.
+      - name: Self-test (Wayland and X11)
+        timeout-minutes: 30
         run: |
-          set -e
-          export HOME=$(mktemp -d) APPIMAGE_EXTRACT_AND_RUN=1
-          # the runners set XDG_CONFIG_HOME to the real home: Qt would write
-          # (and read) the settings there instead of the clean HOME
-          export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share \
-                 XDG_CACHE_HOME=$HOME/.cache
           app=$(realpath dist/*.AppImage)
-          # from an empty directory: XyGrib also looks for data/ in the current
-          # directory, and the checkout has one
-          cd "$(mktemp -d)"
-          set +e
-          timeout 25 xvfb-run -a "$app" -Ini:appLanguage=en > run.log 2>&1
-          rc=$?
-          set -e
-          cat run.log
-          # 124 = still running when timeout stopped it, which is the goal
-          [ "$rc" -eq 124 ] || { echo "XyGrib exited early with code $rc"; exit 1; }
-          grep -rh "appDataDir=" "$HOME" | grep -q "/usr$" \
-            || { echo "data directory not found inside the AppImage";
-                 find / -name xygrib.ini 2>/dev/null -exec grep -H appDataDir {} \; ; exit 1; }
-          echo "OK: started and found its data"
+          opt=${{ inputs.online && '-selftest-online' || '' }}
+          ok=0
+          ci/selftest/run-linux.sh "$app" "$RUNNER_TEMP/selftest-linux-$ARCH" wayland $opt || ok=1
+          ci/selftest/run-linux.sh "$app" "$RUNNER_TEMP/selftest-linux-$ARCH-x11" x11 $opt || ok=1
+          grep -q '"qpaPlatform": "wayland' "$RUNNER_TEMP/selftest-linux-$ARCH/report.json" \
+            || { echo "did not run as a Wayland client"; ok=1; }
+          exit $ok
 
-      # HTTPS from the packaged Qt (XyGrib downloads GRIBs over https). Ubuntu's
-      # Qt 5 loads the system OpenSSL 3 at run time, as it will on the user's
-      # machine; the test program uses the Qt libraries inside the AppImage.
-      - name: HTTPS check
-        run: |
-          cmake -S ci/ssltest -B ssltest-build -G Ninja
-          cmake --build ssltest-build
-          export LD_LIBRARY_PATH=$PWD/AppDir/usr/lib
-          ssltest-build/ssltest
-          ldd ssltest-build/ssltest | grep -q "AppDir/usr/lib/libQt5Network" \
-            || { echo "the check did not use the bundled Qt"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-linux-${{ env.ARCH }}
+          path: ${{ runner.temp }}/selftest-linux-${{ env.ARCH }}
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-linux-${{ env.ARCH }}-x11
+          path: ${{ runner.temp }}/selftest-linux-${{ env.ARCH }}-x11
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:
-          name: XyGrib-linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}
+          name: XyGrib-linux-${{ env.ARCH }}
           path: dist/*.AppImage
           if-no-files-found: error
           retention-days: 7

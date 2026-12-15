@@ -23,6 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <QApplication>
 #include <QMainWindow>
+#include <QKeyEvent>
 #include <QMouseEvent>
 
 #include "DialogGraphicsParams.h"
@@ -154,6 +155,10 @@ public slots:
 
     signals:
         void signalMapQuality (int quality);
+
+    friend class SelfTest;   // -selftest reaches the map and projection
+
+    protected:
 
     private:
         std::shared_ptr<GshhsReader> gshhsReader;
