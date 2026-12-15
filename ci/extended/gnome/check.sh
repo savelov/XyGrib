@@ -6,6 +6,9 @@
 #   MODE=dialog         open a modal dialog; fail if GNOME will not move it
 #   MODE=dialog-native  control: same with GNOME's own modal handling
 #                       (XYGRIB_NATIVE_MODAL_DIALOGS=1); reports only
+#   MODE=dialog-close   a modal dialog and a save dialog on top, closed at
+#                       once (as after a GRIB download); fail if GNOME
+#                       shows the busy cursor afterwards
 #   MODE=menu-keys      open the first menu with a key press, then press
 #                       Right Right Left; fail unless the menus follow
 #   MODE=icon           start the AppImage file directly, twice (first run
@@ -22,6 +25,7 @@ case "$MODE" in
   dialog-native) ARGS="-check-wayland-dialog"; EXTRA="export XYGRIB_NATIVE_MODAL_DIALOGS=1" ;;
   icon)          ARGS=""; EXTRA="" ;;
   menu-keys)     ARGS="-check-menu-keys"; EXTRA="" ;;
+  dialog-close)  ARGS="-check-dialog-close"; EXTRA="" ;;
   *) echo "unknown MODE $MODE"; exit 2 ;;
 esac
 
@@ -81,7 +85,7 @@ if ! grep -q "window-created" "$HOME/shell.log"; then
     grep -v "^\[" "$LOG" 2>/dev/null | grep -v "^\s*$" | tail -30
     ldd "$HOME"/../appimage_extracted_*/usr/bin/XyGrib 2>/dev/null | grep "not found"
 fi
-grep -E "^XDG_ACTIVATION|wayland-dialog-check|wayland-save-check|menu-check|wl_pointer#[0-9]+\.(enter|button)|xdg_dialog|xdg_activation|xdg_popup|\.grab\(|popup_done|wl_keyboard#[0-9]+\.(enter|leave|key)" "$LOG" \
+grep -E "^XDG_ACTIVATION|dialog-close|wayland-dialog-check|wayland-save-check|menu-check|wl_pointer#[0-9]+\.(enter|button)|xdg_dialog|xdg_activation|xdg_popup|\.grab\(|popup_done|wl_keyboard#[0-9]+\.(enter|leave|key)" "$LOG" \
     | grep -v "global(" | cut -c1-160 | head -60
 
 case "$MODE" in

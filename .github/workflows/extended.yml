@@ -142,6 +142,8 @@ jobs:
           C=ci/extended/gnome/check.sh
           $C dist/*.AppImage 40
           MODE=dialog $C dist/*.AppImage 25
+          # dialogs closed as after a GRIB download: no busy cursor afterwards
+          MODE=dialog-close $C dist/*.AppImage 30
           # control: with GNOME's own modal handling the dialog is attached
           MODE=dialog-native $C dist/*.AppImage 25
           MODE=icon $C dist/*.AppImage 20 || true
@@ -169,6 +171,7 @@ jobs:
             C=ci/extended/gnome/check.sh
             $C dist/*.AppImage 40
             MODE=dialog $C dist/*.AppImage 25
+            MODE=dialog-close $C dist/*.AppImage 30
             MODE=dialog-native $C dist/*.AppImage 25
             MODE=icon $C dist/*.AppImage 20 || true
             MODE=menu-keys $C dist/*.AppImage 25 || true'
