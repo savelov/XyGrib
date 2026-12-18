@@ -27,6 +27,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QToolBar>
 #include <QMenu>
 #include <QGuiApplication>
+#include <QScreen>
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QComboBox>
@@ -93,8 +94,17 @@ void MainWindow::InitActionsStatus ()
 		menuBar->acView_ShowColorScale->setChecked (Util::getSetting("showColorScale", true).toBool());
 	}
 	if (boardPanel) { 
-		boardPanel->setVisible (Util::getSetting("showBoardPanel", true).toBool());
-		menuBar->acView_ShowBoardPanel->setChecked (Util::getSetting("showBoardPanel", true).toBool());
+		// A phone held upright (under 600 dp wide): the values panel cannot
+		// be narrower than its longest label and would hide the map. Start
+		// without it there; Options > Show values panel brings it back.
+		bool panelDefault = true;
+#ifdef Q_OS_ANDROID
+		if (QScreen *sc = QGuiApplication::primaryScreen())
+			panelDefault = sc->availableGeometry().width() >= 600;
+#endif
+		const bool showPanel = Util::getSetting("showBoardPanel", panelDefault).toBool();
+		boardPanel->setVisible (showPanel);
+		menuBar->acView_ShowBoardPanel->setChecked (showPanel);
 	}
 
 	strdtc = DataCodeStr::serialize (DataCode(GRB_GEOPOT_HGT,LV_ISOBARIC,925));

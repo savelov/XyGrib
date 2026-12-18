@@ -11,6 +11,11 @@
 #include <QtDebug>
 #include <QApplication>
 #include <QKeyEvent>
+#include <QClipboard>
+#include <QGuiApplication>
+#include <QMessageBox>
+#include <QMouseEvent>
+#include <QStringList>
 #include <QElapsedTimer>
 #include <QMenu>
 #include <QMenuBar>
@@ -115,6 +120,28 @@ bool isExtraWindow (QWidget *w)
     return t == Qt::Window || t == Qt::Dialog;
 }
 
+// Menu diagnostics: what opened and closed when, and what the workaround
+// below did. F12 copies them to the clipboard (DeX keyboard), to find out
+// why a menu stays invisible on a device the emulator cannot imitate.
+QElapsedTimer diagClock;
+QStringList diagLines;
+
+void diag (const QString &line)
+{
+    if (!diagClock.isValid())
+        diagClock.start();
+    diagLines << QString("%1 %2").arg(diagClock.elapsed(), 7).arg(line);
+    while (diagLines.size() > 300)
+        diagLines.removeFirst();
+}
+
+QString name (QWidget *w)
+{
+    if (QMenu *m = qobject_cast<QMenu *>(w))
+        return "menu '" + m->title().remove('&') + "'";
+    return QString(w->metaObject()->className()) + " '" + w->objectName() + "'";
+}
+
 class WindowHandling : public QObject
 {
     QElapsedTimer popupHidden;
@@ -125,6 +152,28 @@ public:
         if (!o->isWidgetType())
             return false;
         QWidget *w = static_cast<QWidget *>(o);
+        if (w->isWindow() && w->windowType() == Qt::Popup
+                && (e->type() == QEvent::Show || e->type() == QEvent::Hide))
+            diag(QString("%1 %2 visible=%3 %4,%5 %6x%7 since-hide=%8%9")
+                     .arg(e->type() == QEvent::Show ? "show" : "hide").arg(name(w))
+                     .arg(w->isVisible()).arg(w->x()).arg(w->y()).arg(w->width()).arg(w->height())
+                     .arg(popupHidden.isValid() ? popupHidden.elapsed() : -1)
+                     .arg(reopening ? " (reopening)" : ""));
+        else if (qobject_cast<QMenuBar *>(w)
+                 && (e->type() == QEvent::MouseButtonPress || e->type() == QEvent::MouseButtonRelease)) {
+            const QMouseEvent *me = static_cast<QMouseEvent *>(e);
+            diag(QString("menubar %1 at %2,%3 buttons=%4 source=%5")
+                     .arg(e->type() == QEvent::MouseButtonPress ? "press" : "release")
+                     .arg(me->position().x()).arg(me->position().y())
+                     .arg(int(me->buttons())).arg(int(me->source())));
+        }
+        else if (e->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(e)->key() == Qt::Key_F12
+                 && !static_cast<QKeyEvent *>(e)->isAutoRepeat()) {
+            QGuiApplication::clipboard()->setText(diagLines.join('\n'));
+            QMessageBox::information(mainWindow(), "XyGrib",
+                QString("Menu diagnostics copied to the clipboard (%1 lines).").arg(diagLines.size()));
+            return true;
+        }
         if (e->type() == QEvent::Hide && w->isWindow() && w->windowType() == Qt::Popup) {
             popupHidden.start();
         }
@@ -138,6 +187,8 @@ public:
             QAction *act = menu->menuAction();
             QWidget *main = mainWindow();
             QMenuBar *bar = main ? main->findChild<QMenuBar *>() : nullptr;
+            diag(QString("workaround: %1 opened %2 ms after a menu closed -> reopen in 150 ms")
+                     .arg(name(menu)).arg(popupHidden.elapsed()));
             if (bar && bar->actions().contains(act)) {
                 QPointer<QMenu> pm(menu);
                 QPointer<QMenuBar> pbar(bar);
@@ -145,6 +196,7 @@ public:
                 QTimer::singleShot(150, bar, [this, pbar, act]() {
                     if (!pbar || !pbar->actions().contains(act))
                         return;
+                    diag("workaround: reopening");
                     reopening = true;
                     pbar->setActiveAction(act);
                     reopening = false;

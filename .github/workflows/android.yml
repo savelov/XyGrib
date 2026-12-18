@@ -113,8 +113,11 @@ jobs:
           script: |
             # no "isn't responding" dialogs (the launcher's too) on the loaded emulator: one left open covers the menu test
             adb shell settings put global hide_error_dialogs 1
-            ci/android/emulator-selftest.sh dist/XyGrib-android-x86_64.apk "$RUNNER_TEMP/selftest-android-x86_64" -selftest-online
-            pip install --quiet --break-system-packages pillow; ci/android/emulator-menus.sh "$RUNNER_TEMP/menus-android-x86_64"
+            # each check runs even if the one before failed (a weather server
+            # can be slow); the last line fails the step if either did
+            ci/android/emulator-selftest.sh dist/XyGrib-android-x86_64.apk "$RUNNER_TEMP/selftest-android-x86_64" -selftest-online || touch "$RUNNER_TEMP/failed-selftest"
+            pip install --quiet --break-system-packages pillow; ci/android/emulator-menus.sh "$RUNNER_TEMP/menus-android-x86_64" || touch "$RUNNER_TEMP/failed-menus"
+            ls "$RUNNER_TEMP"/failed-* 2>/dev/null; test ! -e "$RUNNER_TEMP/failed-selftest" -a ! -e "$RUNNER_TEMP/failed-menus"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
