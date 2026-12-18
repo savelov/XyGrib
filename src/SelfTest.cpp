@@ -39,6 +39,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QSslSocket>
 #include <QStyle>
 #include <QSysInfo>
+#include <QPointer>
 #include <QTimer>
 #include <QTimeZone>
 #include <QTranslator>
@@ -95,7 +96,7 @@ static QJsonArray toArray (const QList<QByteArray> &list)
 // Test modes from the command line
 static QString gSelfTestDir, gSelfTestGrib;
 static bool gSelfTestOnline = false, gCheckWaylandDialog = false, gCheckMenuKeys = false,
-            gLogMenus = false, gCheckDialogClose = false;
+            gLogMenus = false, gMenuSwitch = false, gCheckDialogClose = false;
 
 bool SelfTest::parseOption (const QString &arg)
 {
@@ -111,6 +112,8 @@ bool SelfTest::parseOption (const QString &arg)
         gCheckMenuKeys = true;
     else if (arg == "-log-menus")
         gLogMenus = true;
+    else if (arg == "-menu-switch")     // with -log-menus
+        gMenuSwitch = true;
     else if (arg == "-check-dialog-close")
         gCheckDialogClose = true;
     else
@@ -175,6 +178,7 @@ static void startMenuLog (MainWindow *win)
                     .arg(qRound(c.x() * dpr)).arg(qRound(c.y() * dpr)));
             const QString name = menuName(a);
             QObject::connect(m, &QMenu::aboutToShow, m, [m, name, dpr]() {
+                log("menu opening: " + name);
                 // the geometry is final once the popup is shown
                 QTimer::singleShot(300, m, [m, name, dpr]() {
                     const QRect g = m->geometry();
@@ -204,6 +208,23 @@ static void startMenuLog (MainWindow *win)
         for (auto it = fonts.begin(); it != fonts.end(); ++it)
             log(QString("font: %1 labels: %2").arg(it.value()).arg(it.key()));
         log("menus ready");
+        // -menu-switch: open Sea, then switch to Earth while it is open, as
+        // the mouse does when it moves along the menu bar (Qt opens the
+        // new menu before it closes the old one; a tap closes it first).
+        if (gMenuSwitch) {
+            QAction *sea = nullptr, *earth = nullptr;
+            for (QAction *a : bar->actions()) {
+                if (menuName(a) == "Sea") sea = a;
+                if (menuName(a) == "Earth") earth = a;
+            }
+            QPointer<QMenuBar> pbar(bar);
+            QTimer::singleShot(2000, bar, [pbar, sea]() {
+                if (pbar && sea) { log("switch: Sea"); pbar->setActiveAction(sea); }
+            });
+            QTimer::singleShot(4000, bar, [pbar, earth]() {
+                if (pbar && earth) { log("switch: Earth"); pbar->setActiveAction(earth); }
+            });
+        }
     });
 }
 
