@@ -17,6 +17,8 @@ mkdir -p "$OUT"
 adb shell am force-stop $PKG
 # no "isn't responding" dialogs from the slow emulator over the app
 adb shell settings put global hide_error_dialogs 1
+# and close one still open (raised before, during the self-test)
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true
 adb logcat -c
 adb shell "am start -W -n $PKG/org.qtproject.qt.android.bindings.QtActivity \
     -e applicationArguments '-Ini:appLanguage=en -log-menus'"
