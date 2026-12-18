@@ -28,6 +28,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "proj.h"
 #endif
 
+// Screen pixel of a map point: floor(v + ROUND_HALF). Slightly more than
+// 0.5: a point exactly between two pixels (grid lines 110.5 px apart, say)
+// always goes to the same one; at exactly 0.5 the rounding noise of the
+// centre moved by drags picked one or the other, so they jumped by 1 px
+// from one redraw to the next.
+#define ROUND_HALF (0.5 + 1e-6)
+
 class Projection : public QObject
 {
 Q_OBJECT
@@ -149,9 +156,13 @@ class Projection_libproj : public Projection
 
 	private :
 #ifdef ACCEPT_USE_OF_DEPRECATED_PROJ_API_H
-		projPJ libProj;
+		projPJ libProj = nullptr;
 #else
-		PJ * libProj;
+		// Own PROJ context: a projection (or its clone) can be used in
+		// another thread (map drawn in the background, colour map drawn by
+		// several threads); PROJ objects of one context must not be.
+		PJ_CONTEXT *libCtx = nullptr;
+		PJ * libProj = nullptr;
 #endif
 		int  currentProj;
 };

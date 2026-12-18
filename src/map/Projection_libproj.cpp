@@ -97,7 +97,11 @@ void Projection_libproj::setProjection(int code)
 	if (!libProj)
 		printf("proj error: %s\n", pj_strerrno(pj_errno));
 #else
-    libProj = proj_create_argv(PJ_DEFAULT_CTX, nbpar, (char **)params);
+    if (libProj != nullptr)
+		proj_destroy(libProj);
+    if (libCtx == nullptr)
+		libCtx = proj_context_create();
+    libProj = proj_create_argv(libCtx, nbpar, (char **)params);
 	if (!libProj)
 		printf("proj error: %s\n", proj_errno_string(proj_errno(libProj)));
 #endif
@@ -117,6 +121,10 @@ Projection_libproj::~Projection_libproj()
 		proj_destroy(libProj);
 #endif
 	}
+#ifndef ACCEPT_USE_OF_DEPRECATED_PROJ_API_H
+    if (libCtx != nullptr)
+		proj_context_destroy(libCtx);
+#endif
 }
 
 //-------------------------------------------------------------------------------
@@ -147,15 +155,15 @@ void Projection_libproj::map2screen(double x, double y, int *i, int *j) const
 	data.v =  y * DEG_TO_RAD;
 	data.u =  x * DEG_TO_RAD;
 	res = pj_fwd(data, libProj);
-	*i =  (int) floor (W/2.0 + scale * ((res.u+xturns)/111319.0-CX) + 0.5);
-	*j =  (int) floor (H/2.0 - scale * (res.v/111319.0-CY) + 0.5);
+	*i =  (int) floor (W/2.0 + scale * ((res.u+xturns)/111319.0-CX) + ROUND_HALF);
+	*j =  (int) floor (H/2.0 - scale * (res.v/111319.0-CY) + ROUND_HALF);
 #else
 	// A bare "+proj=..." operation works in radians (unlike CRS-to-CRS
 	// transformations), so convert as the old pj_fwd() path did.
 	data = proj_coord(proj_torad(x), proj_torad(y), 0, 0);
 	res = proj_trans(libProj, PJ_FWD, data);
-	*i =  (int) floor (W/2.0 + scale * ((res.uv.u+xturns)/111319.0-CX) + 0.5);
-	*j =  (int) floor (H/2.0 - scale * (res.uv.v/111319.0-CY) + 0.5);
+	*i =  (int) floor (W/2.0 + scale * ((res.uv.u+xturns)/111319.0-CX) + ROUND_HALF);
+	*j =  (int) floor (H/2.0 - scale * (res.uv.v/111319.0-CY) + ROUND_HALF);
 #endif
 	//printf("PROJ   map2screen (%f %f) -> (%3d %3d)\n", x,y, *i,*j);
 }
