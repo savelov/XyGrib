@@ -77,6 +77,7 @@ class SelfTest
         void checkGrib ();
         void checkRender ();
         void checkPan ();
+        void checkFastDrag ();
         void checkPanMatch ();
         void checkGridSpacing ();
         void checkZoomMatch ();
